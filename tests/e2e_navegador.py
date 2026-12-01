@@ -42,7 +42,7 @@ with sync_playwright() as p:
     pg.click('#procesar')
     pg.wait_for_selector('#mensaje')
     msj = pg.input_value('#mensaje')
-    ok(msj.startswith('𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬') and 'Ana Ejemplo — DNI 30.123.456' in msj and 'Estadía: 4 noches' in msj, 'Mensaje del ejemplo A generado')
+    ok(msj.startswith('𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬') and 'Ana Ejemplo — DNI 30.123.456' in msj and 'Estadía:* 4 noches' in msj, 'Mensaje del ejemplo A generado')
     ok('Hotel 8 de Octubre (reconocido)' in pg.inner_text('#estDetectado'), 'Establecimiento reconocido en el encabezado')
     pg.screenshot(path=f'{CAPT}/02-ejemplo-a.png', full_page=True)
 
@@ -52,15 +52,16 @@ with sync_playwright() as p:
     ok(copiado == msj, 'Copiar pone el mensaje exacto (con Unicode y saltos de línea) en el portapapeles')
 
     # Cambiar estilo
-    pg.click('#estilos >> text=02 Institucional premium')
+    pg.click('#estilos >> text=Institucional UATRE')
     m2 = pg.input_value('#mensaje')
-    ok('🌾 *UATRE*' in m2 and '🔖 Número de reserva: 1960' in m2, 'Cambio a estilo 02 institucional')
+    ok('🌾 *UATRE*' in m2 and '🔖 *Número de reserva:* 1960' in m2, 'Cambio a estilo 02 institucional')
     # Ocultar DNI
     pg.click('#previa .chip:has-text("DNI")')
     ok('30.123.456' not in pg.input_value('#mensaje'), 'Ocultar DNI en el mensaje')
     pg.click('#previa .chip:has-text("DNI")')
 
     # Edición de un campo -> mensaje se actualiza
+    pg.click('#mas > summary')
     pg.fill('[data-campo=numero] input', '1961')
     pg.wait_for_timeout(100)
     ok('1961' in pg.input_value('#mensaje'), 'Editar N.º de reserva actualiza el mensaje sin reprocesar')
@@ -91,8 +92,9 @@ with sync_playwright() as p:
     pg.click('#previa >> text=Nueva reserva')
     pg.fill('#entrada', C)
     pg.click('#procesar')
-    pg.wait_for_selector('#resumen .importe')
-    ok('$112.500' in pg.inner_text('#resumen'), 'Importe del ejemplo C en el resumen')
+    pg.wait_for_selector('#lineaResumen')
+    ok('$112.500' in pg.inner_text('#lineaResumen'), 'Importe del ejemplo C visible en la línea de resumen')
+    ok(not pg.is_visible('#datos'), 'Formulario de edición oculto dentro de "Más datos"')
     ok('112.500' not in pg.input_value('#mensaje'), 'Importe oculto en mensaje por defecto')
     pg.click('#previa .chip:has-text("Importes")')
     ok('$112.500' in pg.input_value('#mensaje'), 'Importe visible al activar la opción')
@@ -108,6 +110,7 @@ with sync_playwright() as p:
     mm = pg.input_value('#mensaje')
     ok('Ana Paz' in mm and 'Luis Díaz' in mm, 'Mensaje agrupado')
     # Mover pasajero a la otra reserva
+    pg.click('#mas > summary')
     pg.select_option('select[aria-label="Mover a otra reserva"]', index=1)
     pg.click('#resultado .chip:has-text("#101")')
     ok(pg.locator('#pasajeros .pasajero').count() == 2, 'Asignación manual de pasajero entre reservas')

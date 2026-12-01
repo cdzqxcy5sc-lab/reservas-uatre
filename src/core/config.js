@@ -131,7 +131,9 @@ export function migrarConfig(cfg) {
   if (!Array.isArray(out.plantillas) || !out.plantillas.length) out.plantillas = base.plantillas;
   // Actualiza las plantillas originales cuando cambia su versión (las personalizadas no se tocan)
   if ((cfg.versionPlantillas || 1) < VERSION_PLANTILLAS) {
-    out.plantillas = out.plantillas.map((p) => (p.base ? clonar(PLANTILLAS_BASE.find((b) => b.id === p.id) || p) : p));
+    out.plantillas = out.plantillas
+      .filter((p) => !p.base || PLANTILLAS_BASE.some((b) => b.id === p.id))
+      .map((p) => (p.base ? clonar(PLANTILLAS_BASE.find((b) => b.id === p.id)) : p));
     out.versionPlantillas = VERSION_PLANTILLAS;
   }
   // Agrega plantillas base nuevas que no existan

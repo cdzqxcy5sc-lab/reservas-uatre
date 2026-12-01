@@ -10,7 +10,7 @@ import { formatearMoneda, formatearDni, uid, clonar } from './core/texto.js';
 import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from './core/respaldo.js';
 import * as db from './almacenamiento.js';
 
-export const VERSION_APP = '1.0.3';
+export const VERSION_APP = '1.0.5';
 
 // ---------- Estado ----------
 const S = {
@@ -363,7 +363,13 @@ function renderResultado() {
       }, it.datos.numero ? `#${it.datos.numero}` : `Reserva ${i + 1}`, it.ev?.incompleta ? ' ·' : ''))),
       h('label', { class: 'check', style: 'margin-top:10px' }, h('input', { type: 'checkbox', checked: ses.agrupado, onchange: (e) => { ses.agrupado = e.target.checked; ses.agrupadoManual = null; actualizarDerivados(); } }), 'Generar un único mensaje agrupado')));
   }
-  cont.append(tarjetaDatos(item), h('section', { class: 'tarjeta', id: 'resumen' }), tarjetaPrevia(item));
+  cont.append(
+    tarjetaPrevia(item),
+    h('ul', { class: 'avisos', id: 'avisos' }),
+    h('details', { class: 'tarjeta mas', id: 'mas', open: !!ses.masAbierto, ontoggle: (e) => { ses.masAbierto = e.currentTarget.open; } },
+      h('summary', {}, 'Más datos y edición'),
+      tarjetaDatos(item),
+      h('section', { id: 'resumen' })));
   actualizarDerivados();
 }
 
@@ -408,12 +414,10 @@ function tarjetaDatos(item) {
     campo('Observaciones', 'observaciones', h('input', { value: d.observaciones ?? '', oninput: (e) => { d.observaciones = e.target.value; cambio(item); } }), 'ancho'),
   );
 
-  return h('section', { class: 'tarjeta', id: 'datos' },
-    h('div', { class: 'fila' }, h('h2', { class: 'crece' }, 'Datos reconocidos'), h('span', { id: 'estadoDatos' })),
+  return h('section', { id: 'datos', style: 'margin-top:12px' },
     grid,
     h('h3', {}, 'Pasajeros'),
-    h('div', { id: 'pasajeros' }, listaPasajeros(item)),
-    h('ul', { class: 'avisos', id: 'avisos' }));
+    h('div', { id: 'pasajeros' }, listaPasajeros(item)));
 }
 
 function listaPasajeros(item) {
@@ -526,7 +530,9 @@ function tarjetaPrevia(item) {
     guardarDiferido(item);
   } }, etiqueta);
   return h('section', { class: 'tarjeta', id: 'previa' },
-    h('h2', {}, 'Vista previa'),
+    h('div', { class: 'fila' }, h('h2', { class: 'crece', style: 'margin:0' }, 'Mensaje'), h('span', { id: 'estadoDatos' })),
+    h('p', { class: 'sub', id: 'faltantes', style: 'margin:2px 0 0' }),
+    h('p', { class: 'sub', id: 'lineaResumen', style: 'margin:4px 0 10px' }),
     h('div', { class: 'chips', id: 'estilos' }, S.cfg.plantillas.map((p) => h('button', {
       class: 'chip' + (p.id === item.plantillaId ? ' activo' : ''), 'data-id': p.id,
       onclick: () => {
@@ -538,7 +544,7 @@ function tarjetaPrevia(item) {
         guardarDiferido(item);
       },
     }, p.nombre.replace(/^Estilo\s+/, '').replace(' — ', ' ')))),
-    h('div', { class: 'chips', style: 'margin:8px 0 10px' }, toggle('mostrarImportes', 'Importes'), toggle('mostrarDni', 'DNI'), toggle('mostrarTelefono', 'Teléfono'), toggle('mostrarAlojamiento', 'Alojamiento')),
+    h('div', { class: 'chips', style: 'margin:8px 0 10px' }, toggle('mostrarImportes', 'Importes'), toggle('mostrarDni', 'DNI')),
     ta,
     h('div', { class: 'fila', style: 'justify-content:flex-end' }, h('button', { class: 'chico texto', id: 'restaurar', hidden: item.mensajeManual == null, onclick: () => {
       item.mensajeManual = null;
@@ -559,7 +565,15 @@ function actualizarDerivados() {
   const { avisos, est, calc } = item.ev;
   // avisos
   const ul = $('#avisos');
-  if (ul) ul.replaceChildren(...avisos.map((a) => h('li', { class: a.nivel }, a.msg)));
+  if (ul) ul.replaceChildren(...avisos.filter((a) => a.nivel !== 'info' && a.nivel !== 'faltante').map((a) => h('li', { class: a.nivel }, a.msg)));
+  const lr = $('#lineaResumen');
+  if (lr) {
+    const d = item.datos;
+    const pas = d.pasajeros.filter((p) => p.nombre).length;
+    const tot = Math.max(calc.personas, pas);
+    const imp = calc.estado === 'cortesia' ? 'Sin cargo' : calc.importe != null ? formatearMoneda(calc.importe) + (calc.estado === 'provisorio' ? ' (provisorio)' : '') : null;
+    lr.textContent = [est?.nombre || 'Sin establecimiento', [d.ingreso && formatoDDMMAAAA(d.ingreso).slice(0, 5), d.egreso && formatoDDMMAAAA(d.egreso).slice(0, 5)].filter(Boolean).join(' → '), calc.noches ? `${calc.noches} noche${calc.noches > 1 ? 's' : ''}` : null, tot ? `${tot} pasajero${tot > 1 ? 's' : ''}` : null, imp].filter(Boolean).join(' · ');
+  }
   // marcas en campos
   const marca = new Map();
   for (const a of avisos) if (!marca.has(a.campo) && a.nivel !== 'info') marca.set(a.campo, a.nivel);
@@ -572,7 +586,9 @@ function actualizarDerivados() {
   if (ed) {
     const n = avisos.filter((a) => a.nivel === 'contradiccion').length;
     const f = avisos.filter((a) => a.nivel === 'faltante').length;
-    ed.replaceChildren(n ? h('span', { class: 'etiqueta contradiccion' }, `${n} a revisar`) : f ? h('span', { class: 'etiqueta faltante' }, 'Incompleta') : h('span', { class: 'etiqueta ok' }, 'Completa'));
+    ed.replaceChildren(n ? h('span', { class: 'etiqueta contradiccion' }, `${n} a revisar`) : f ? h('span', { class: 'etiqueta faltante' }, f > 1 ? `Faltan ${f} datos` : 'Falta 1 dato') : h('span', { class: 'etiqueta ok' }, 'Completa'));
+    const fl = $('#faltantes');
+    if (fl) fl.textContent = f ? 'Falta: ' + avisos.filter((a) => a.nivel === 'faltante').map((a) => a.msg.replace(/^Sin /, '').replace(/\.$/, '').toLowerCase()).join(', ') + '. Podés completarlo abajo o enviarlo así.' : '';
   }
   const det = $('#estDetectado');
   if (det) det.textContent = est ? `${est.nombre}${item.datos.establecimientoConfianza === 'media' ? ' (posible)' : item.datos.establecimientoConfianza === 'manual' ? ' (manual)' : ' (reconocido)'}` : 'Establecimiento sin identificar';
@@ -729,7 +745,7 @@ async function eliminarPlantilla(p) {
 }
 
 async function restaurarOriginales() {
-  if (!await confirmar('¿Restaurar las seis plantillas originales? Tus plantillas personalizadas se conservan.')) return;
+  if (!await confirmar('¿Restaurar las plantillas originales? Tus plantillas personalizadas se conservan.')) return;
   const custom = S.cfg.plantillas.filter((p) => !p.base);
   S.cfg.plantillas = [...clonar(PLANTILLAS_BASE), ...custom];
   await guardarConfig();

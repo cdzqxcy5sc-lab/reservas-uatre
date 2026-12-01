@@ -1,4 +1,4 @@
-# Documentación técnica — Reservas UATRE v1.0.0
+# Documentación técnica — Reservas UATRE v1.0.5
 
 ## 1. Stack y justificación
 
@@ -67,8 +67,8 @@ Niveles de confianza: alias débiles ("Cabañas", "MB"), "8 de Octubre"/"22 de A
 6. **Cabaña sin cantidad**: se asume 1, provisorio.
 7. **"Afiliado" sin más datos** = UATRE (según tabla de equivalencias de la especificación).
 8. **Monto sin aclaración** en el texto: se toma como tarifa diaria, con aviso.
-9. **Estilo 06**: si la reserva no está marcada como pendiente ni cancelada, usa "Te confirmamos tu reserva". Con estado pendiente/cancelada nunca dice "confirmada".
-10. **Estilo 02 institucional**: marca "🌾 UATRE", emoji solo junto al nombre del establecimiento, "🔖 Número de reserva", "🏡 Alojamiento" con ingreso/egreso.
+9. **Estilos**: desde v1.0.5 quedan tres (Ejecutivo, Institucional UATRE, Boutique). Las plantillas originales se actualizan solas al cambiar `VERSION_PLANTILLAS`; las personalizadas no se tocan.
+10. **Estilo Institucional UATRE**: marca "🌾 UATRE", emoji solo junto al nombre del establecimiento, "🔖 Número de reserva", "🏡 Alojamiento" con ingreso/egreso.
 11. **Duplicados**: mismo N.º + establecimiento, o mismo ingreso + algún DNI en común → aviso; nunca se sobrescribe.
 12. **Reprocesar el mismo texto** reutiliza el mismo registro (no crea duplicados); "Nueva reserva" inicia uno nuevo.
 13. **Teléfonos del pasajero** se detectan y descartan (no se guardan ni se usan).
@@ -97,3 +97,7 @@ Niveles de confianza: alias débiles ("Cabañas", "MB"), "8 de Octubre"/"22 de A
 - Importar reservas desde CSV.
 - Reconocimiento de números dictados en palabras.
 - Estadísticas simples de ocupación (fuera del alcance actual por decisión de la especificación).
+
+## 11. Interfaz simplificada (v1.0.5)
+
+Pantalla principal: entrada → mensaje (con línea de resumen y faltantes) → Copiar/Compartir. El formulario completo de datos, pasajeros e importe queda dentro de "Más datos y edición", cerrado por defecto.

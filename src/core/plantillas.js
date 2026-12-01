@@ -100,7 +100,7 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.pasajeros_linea = listaY(ordenados.map((p) => p.nombre));
   v.acompanantes = ordenados.slice(1).map((p) => lineaPasajero(p, o.mostrarDni)).join('\n');
   const total = pers.total;
-  if (total > 1 || total > pasNombre.length) {
+  if (total > pasNombre.length || (pers.menores > 0 && total > 1)) {
     const det = [];
     if (pers.adultos) det.push(`${pers.adultos} adulto${pers.adultos > 1 ? 's' : ''}`);
     if (pers.menores) det.push(`${pers.menores} menor${pers.menores > 1 ? 'es' : ''}`);
@@ -193,6 +193,15 @@ function limpiar(texto) {
     out.push(l);
   }
   while (out.length && (!out[out.length - 1].trim() || RX_SEP.test(out[out.length - 1].trim()))) out.pop();
+  // sin líneas en blanco pegadas a un separador
+  const comp = [];
+  for (let i = 0; i < out.length; i++) {
+    const l = out[i];
+    if (!l.trim() && (RX_SEP.test((out[i + 1] || '').trim()) || RX_SEP.test((comp[comp.length - 1] || '').trim()))) continue;
+    comp.push(l);
+  }
+  out.length = 0;
+  out.push(...comp);
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -214,95 +223,50 @@ export function generarMensaje(plantilla, vars, opc = {}) {
 const b = (id, nombre, texto) => ({ id, nombre, texto, visible: true });
 
 // Subir este número cuando cambian las plantillas originales: se actualizan solas al abrir la app.
-export const VERSION_PLANTILLAS = 2;
+export const VERSION_PLANTILLAS = 3;
 
 export const PLANTILLAS_BASE = [
   {
-    id: 'p01-ejecutivo', nombre: 'Estilo 01 — Ejecutivo compacto', base: true,
-    descripcion: 'Encabezado destacado, información directa y pocos espacios.',
+    id: 'p01-ejecutivo', nombre: 'Ejecutivo', base: true,
+    descripcion: 'Directo y compacto. Encabezado destacado y etiquetas en negrita.',
     encabezado: { texto: 'RESERVA', estilo: 'negrita-sans', mostrarNumero: true, mostrarEstado: true },
-    separador: 'fino', espaciado: 'normal', saludo: '', despedida: '',
+    separador: 'ninguno', espaciado: 'normal', saludo: '', despedida: '',
     bloques: [
       b('enc', 'Encabezado', '{{encabezado}}'),
-      b('est', 'Establecimiento', '{{establecimiento}}\n{{direccion_establecimiento}}[[ — {{localidad}}]]'),
+      b('est', 'Establecimiento', '*{{establecimiento}}*\n{{direccion_establecimiento}}[[ — {{localidad}}]]'),
       b('pas', 'Pasajeros', '{{pasajeros}}\n[[{{resumen_pasajeros}}]]'),
-      b('fec', 'Estadía', 'Ingreso: {{ingreso}}[[ — {{hora_ingreso}}]]\nEgreso: {{egreso}}[[ — {{hora_egreso}}]]\n[[Estadía: {{noches}}]][[ · {{modalidad}}]]\nAlojamiento: [[{{alojamiento}}]][[ · Hab. {{habitacion}}]][[ · {{cantidad_cabanas}}]]'),
-      b('imp', 'Importe', '[[Importe total: {{importe_total}}]]'),
-      b('obs', 'Observaciones', '[[Obs.: {{observaciones}}]]'),
+      b('fec', 'Estadía', '*Ingreso:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Egreso:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]\n[[*Modalidad:* {{modalidad}}]]\n*Alojamiento:* [[{{alojamiento}}]][[ · Hab. {{habitacion}}]][[ · {{cantidad_cabanas}}]]'),
+      b('imp', 'Importe', '[[*Importe total:* {{importe_total}}]]'),
+      b('obs', 'Observaciones', '[[_{{observaciones}}_]]'),
       b('con', 'Contacto', 'Contacto: {{telefono_establecimiento}}'),
     ],
   },
   {
-    id: 'p02-institucional', nombre: 'Estilo 02 — Institucional premium', base: true,
-    descripcion: 'Marca UATRE, separadores y bloques ordenados. Sobrio.',
+    id: 'p02-institucional', nombre: 'Institucional UATRE', base: true,
+    descripcion: 'Marca UATRE, bloques separados y tono formal.',
     encabezado: { texto: 'RESERVA', estilo: 'negrita-serif', mostrarNumero: false, mostrarEstado: true },
-    separador: 'fino', espaciado: 'normal', saludo: '', despedida: '',
+    separador: 'fino', espaciado: 'compacto', saludo: '', despedida: '',
     bloques: [
       b('enc', 'Encabezado', '🌾 *UATRE*\n{{encabezado}}\n{{separador}}'),
       b('est', 'Establecimiento', '[[{{emoji_establecimiento}} ]]*{{establecimiento}}* - 🌾 UATRE\n{{direccion_establecimiento}}[[ — {{localidad}}]]\n[[Tel.: {{telefono_establecimiento}}]]\n{{separador}}'),
-      b('res', 'Reserva y titular', '[[🔖 Número de reserva: {{reserva}}]]\n[[Titular: {{titular}}]][[ — DNI {{dni}}]]\n[[Acompañantes:\n{{acompanantes}}]]\n[[Pasajeros: {{resumen_pasajeros}}]]\n[[Condición: {{modalidad}}]]\n[[Estado: {{estado_reserva}}]]\n{{separador}}'),
-      b('alo', 'Alojamiento y fechas', '🏡 Alojamiento[[: {{alojamiento}}]][[ · Hab. {{habitacion}}]][[ · {{cantidad_cabanas}}]]\nIngreso (check-in): {{ingreso}}[[ — {{hora_ingreso}}]]\nEgreso (check-out): {{egreso}}[[ — {{hora_egreso}}]]\n[[Estadía: {{noches}}]]'),
+      b('res', 'Reserva y titular', '[[🔖 *Número de reserva:* {{reserva}}]]\n[[*Titular:* {{titular}}]][[ — DNI {{dni}}]]\n[[*Acompañantes:*\n{{acompanantes}}]]\n[[*Pasajeros:* {{resumen_pasajeros}}]]\n[[*Condición:* {{modalidad}}]]\n[[*Estado:* {{estado_reserva}}]]\n{{separador}}'),
+      b('alo', 'Alojamiento y fechas', '🏡 *Alojamiento*[[: {{alojamiento}}]][[ · Hab. {{habitacion}}]][[ · {{cantidad_cabanas}}]]\n*Check-in:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Check-out:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]'),
       b('imp', 'Importe', '{{separador}}\n[[Tarifa diaria: {{tarifa_diaria}}]]\n[[*Importe total: {{importe_total}}*]]'),
-      b('obs', 'Observaciones', '{{separador}}\n[[Observaciones: {{observaciones}}]]'),
+      b('obs', 'Observaciones', '{{separador}}\n[[_Observaciones: {{observaciones}}_]]'),
     ],
   },
   {
-    id: 'p03-boutique', nombre: 'Estilo 03 — Hotel boutique', base: true,
-    descripcion: 'Encabezado serif, cursivas y fechas destacadas.',
+    id: 'p03-boutique', nombre: 'Boutique', base: true,
+    descripcion: 'Elegante, con cursivas y fechas destacadas.',
     encabezado: { texto: 'Reserva', estilo: 'negrita-cursiva', mostrarNumero: true, mostrarEstado: true },
-    separador: 'puntos', espaciado: 'normal', saludo: '', despedida: '_Será un placer recibirle._',
+    separador: 'puntos', espaciado: 'normal', saludo: '', despedida: '_Será un placer recibirlos._',
     bloques: [
-      b('enc', 'Encabezado', '{{encabezado}}\n_{{establecimiento}}_\n[[_{{direccion_establecimiento}}, {{localidad}}_]]'),
-      b('sep1', 'Separador', '{{separador}}'),
-      b('pas', 'Huéspedes', '[[*Huésped*\n{{pasajeros}}]]\n[[_{{resumen_pasajeros}}_]]'),
-      b('fec', 'Fechas', '*Llegada* · {{ingreso}}[[ · _{{hora_ingreso}}_]]\n*Partida* · {{egreso}}[[ · _{{hora_egreso}}_]]\n[[_{{noches}}_]][[ · _{{modalidad}}_]]\n[[_{{alojamiento}}_]][[ · _Hab. {{habitacion}}_]]'),
-      b('imp', 'Importe', '[[_Importe total:_ {{importe_total}}]]'),
+      b('enc', 'Encabezado', '{{encabezado}}\n_{{establecimiento}}_\n[[_{{direccion_establecimiento}}, {{localidad}}_]]\n{{separador}}'),
+      b('pas', 'Huéspedes', '[[*Huéspedes*\n{{pasajeros}}]]\n[[_{{resumen_pasajeros}}_]]'),
+      b('fec', 'Fechas', '*Llegada* · {{ingreso}}[[ · _{{hora_ingreso}}_]]\n*Partida* · {{egreso}}[[ · _hasta las {{hora_egreso}}_]]\n[[_{{noches}}_]][[ · _{{modalidad}}_]]\n[[_{{alojamiento}}_]][[ · _Hab. {{habitacion}}_]][[ · _{{cantidad_cabanas}}_]]'),
+      b('imp', 'Importe', '[[_Importe total:_ *{{importe_total}}*]]'),
       b('obs', 'Observaciones', '[[_{{observaciones}}_]]'),
-      b('sep2', 'Separador', '{{separador}}'),
-      b('con', 'Contacto', '[[_Consultas: {{telefono_establecimiento}}_]]\n{{despedida}}'),
-    ],
-  },
-  {
-    id: 'p04-minimalista', nombre: 'Estilo 04 — Minimalista', base: true,
-    descripcion: 'Texto convencional, sin emojis ni separadores.',
-    encabezado: { texto: 'Reserva', estilo: 'normal', mostrarNumero: true, mostrarEstado: true },
-    separador: 'ninguno', espaciado: 'compacto', saludo: '', despedida: '',
-    bloques: [
-      b('enc', 'Encabezado', '{{encabezado}}'),
-      b('est', 'Establecimiento', '{{establecimiento}}'),
-      b('pas', 'Pasajeros', '{{pasajeros}}'),
-      b('fec', 'Estadía', 'Ingreso: {{ingreso}}[[ {{hora_ingreso}}]]\nEgreso: {{egreso}}[[ {{hora_egreso}}]]\n[[{{noches}}]][[ · {{modalidad}}]]'),
-      b('imp', 'Importe', '[[Total: {{importe_total}}]]'),
-      b('con', 'Contacto', '[[Tel.: {{telefono_establecimiento}}]]'),
-    ],
-  },
-  {
-    id: 'p05-visual', nombre: 'Estilo 05 — WhatsApp visual', base: true,
-    descripcion: 'Íconos por bloque y lectura rápida.',
-    encabezado: { texto: 'RESERVA', estilo: 'negrita-wa', mostrarNumero: true, mostrarEstado: true },
-    separador: 'ninguno', espaciado: 'normal', saludo: '', despedida: '',
-    bloques: [
-      b('enc', 'Encabezado', '✅ {{encabezado}}'),
-      b('est', 'Establecimiento', '🏨 *{{establecimiento}}*\n📍 {{direccion_establecimiento}}[[ — {{localidad}}]]'),
-      b('pas', 'Pasajeros', '[[👤 *Pasajeros*\n{{pasajeros}}]]\n[[👥 {{resumen_pasajeros}}]]'),
-      b('fec', 'Estadía', '📅 Ingreso: {{ingreso}}[[ — {{hora_ingreso}}]]\n📅 Egreso: {{egreso}}[[ — {{hora_egreso}}]]\n[[🌙 {{noches}}]]\n[[🏷️ {{modalidad}}]]\n🛏️ [[{{alojamiento}}]][[ · Hab. {{habitacion}}]][[ · {{cantidad_cabanas}}]]'),
-      b('imp', 'Importe', '[[💲 Total: *{{importe_total}}*]]'),
-      b('obs', 'Observaciones', '[[📝 {{observaciones}}]]'),
-      b('con', 'Contacto', '[[📞 {{telefono_establecimiento}}]]'),
-    ],
-  },
-  {
-    id: 'p06-atencion', nombre: 'Estilo 06 — Atención al pasajero', base: true,
-    descripcion: 'Saludo personalizado, lenguaje cordial y despedida.',
-    encabezado: { texto: 'RESERVA', estilo: 'negrita-wa', mostrarNumero: true, mostrarEstado: true },
-    separador: 'ninguno', espaciado: 'normal', saludo: '¡Hola[[ {{titular}}]]! ¿Cómo estás?', despedida: '¡Te esperamos! 😊',
-    bloques: [
-      b('sal', 'Saludo', '{{saludo}}'),
-      b('con', 'Confirmación', '{{frase_estado}}[[ en *{{establecimiento}}*]].\n[[Número de reserva: *{{reserva}}*]]'),
-      b('det', 'Detalle', '• Ingreso: {{ingreso}}[[ — horario de ingreso: {{hora_ingreso}}]]\n• Egreso: {{egreso}}[[ — hasta las {{hora_egreso}}]]\n• [[Estadía: {{noches}}]]\n• [[Pasajeros: {{pasajeros_linea}}]]\n• [[Modalidad: {{modalidad}}]]\n• [[Importe total: {{importe_total}}]]'),
-      b('dir', 'Dirección', '[[📍 {{direccion_establecimiento}}, {{localidad}}]]\n[[{{condiciones}}]]'),
-      b('tel', 'Contacto', '[[Ante cualquier consulta podés comunicarte al {{telefono_establecimiento}}.]]'),
-      b('des', 'Despedida', '{{despedida}}'),
+      b('con', 'Contacto', '{{separador}}\n[[_Consultas: {{telefono_establecimiento}}_]]\n{{despedida}}'),
     ],
   },
 ];

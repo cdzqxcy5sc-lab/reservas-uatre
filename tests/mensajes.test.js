@@ -12,16 +12,16 @@ const hoy = new Date(2026, 11, 1);
 const uno = (t) => interpretar(t, cfg, { hoy }).reservas[0];
 const A = 'hotel 8 octubre\n1960\nAna Ejemplo\n30123456\nentra 4/12/26\nsale 8/12/26\ncortesia';
 
-test('Ejemplo A — Estilo 01 produce el mensaje esperado', () => {
+test('Ejemplo A — Ejecutivo produce el mensaje esperado', () => {
   const m = mensaje(uno(A), cfg, cfg.plantillas[0]);
   assert.equal(m, [
-    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '', 'Hotel 8 de Octubre', 'Calle 83 N.º 601 — Necochea', '', 'Ana Ejemplo — DNI 30.123.456', '',
-    'Ingreso: 04/12/2026 — 14:00 hs', 'Egreso: 08/12/2026 — 10:00 hs', 'Estadía: 4 noches · Cortesía — Sin cargo', '', 'Contacto: (02262) 491924',
+    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '', '*Hotel 8 de Octubre*', 'Calle 83 N.º 601 — Necochea', '', 'Ana Ejemplo — DNI 30.123.456', '',
+    '*Ingreso:* 04/12/2026 — 14:00 hs', '*Egreso:* 08/12/2026 — 10:00 hs', '*Estadía:* 4 noches', '*Modalidad:* Cortesía — Sin cargo', '', 'Contacto: (02262) 491924',
   ].join('\n'));
 });
 
-test('Las seis plantillas generan mensajes sin variables crudas ni avisos', () => {
-  assert.equal(cfg.plantillas.length, 6);
+test('Las tres plantillas generan mensajes sin variables crudas ni avisos', () => {
+  assert.equal(cfg.plantillas.length, 3);
   for (const p of cfg.plantillas) {
     for (const t of [A, 'Juan Pérez', '', 'camping reserva 2050 4 pasajeros uatre 1 cabaña 10 al 17 de enero 2027']) {
       const m = mensaje(uno(t), cfg, p, { ...cfg.mensajes, mostrarImportes: true });
@@ -82,7 +82,7 @@ test('Saltos de línea y Unicode se conservan', () => {
 });
 
 test('Quitar emojis', () => {
-  const m = mensaje(uno(A), cfg, cfg.plantillas[4], { ...cfg.mensajes, quitarEmojis: true });
+  const m = mensaje(uno(A), cfg, cfg.plantillas[1], { ...cfg.mensajes, quitarEmojis: true });
   assert.ok(!/\p{Extended_Pictographic}/u.test(m), m);
 });
 
@@ -129,15 +129,18 @@ test('Migración de configuración conserva cambios del usuario', () => {
   assert.equal(m.establecimientos[0].telefono, '');
   assert.equal(m.tarifario.hotel.uatre, 1);
   assert.equal(m.tarifario.hotel.cgt, 45000);
-  assert.equal(m.plantillas.length, 6);
+  assert.equal(m.plantillas.length, 3);
 });
 
-test('Plantillas originales se actualizan al cambiar de versión; las personalizadas se conservan', () => {
+test('Migración: quedan las 3 originales actualizadas; las personalizadas se conservan', () => {
   const vieja = configBase();
-  vieja.versionPlantillas = 1;
-  vieja.plantillas[5].saludo = 'viejo';
-  vieja.plantillas.push({ ...vieja.plantillas[0], id: 'p-mia', base: false, nombre: 'Mía', saludo: 'mío' });
+  vieja.versionPlantillas = 2;
+  vieja.plantillas[0].despedida = 'viejo';
+  vieja.plantillas.push({ ...vieja.plantillas[0], id: 'p06-atencion', base: true, nombre: 'Atención' });
+  vieja.plantillas.push({ ...vieja.plantillas[0], id: 'p-mia', base: false, nombre: 'Mía', despedida: 'mío' });
+  vieja.plantillaPredeterminada = 'p06-atencion';
   const m = migrarConfig(vieja);
-  assert.equal(m.plantillas[5].saludo, '¡Hola[[ {{titular}}]]! ¿Cómo estás?');
-  assert.equal(m.plantillas.find((p) => p.id === 'p-mia').saludo, 'mío');
+  assert.deepEqual(m.plantillas.map((p) => p.id), ['p01-ejecutivo', 'p02-institucional', 'p03-boutique', 'p-mia']);
+  assert.equal(m.plantillas[0].despedida, '');
+  assert.equal(m.plantillaPredeterminada, 'p01-ejecutivo');
 });

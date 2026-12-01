@@ -1,4 +1,4 @@
-# Reservas UATRE — v1.0.3
+# Reservas UATRE — v1.0.5
 
 PWA (aplicación web instalable) que convierte texto desordenado en mensajes de reserva listos para WhatsApp. Procesa y guarda todo en el dispositivo. Sin servidor, sin cuentas, sin APIs pagas, sin dependencias.
 
@@ -16,7 +16,7 @@ src/core/                Núcleo sin DOM (testeable en Node)
   reconocimiento.js      Motor local de reconocimiento
   tarifas.js             Motor tarifario
   validacion.js          Avisos (solo en la app)
-  plantillas.js          Motor de plantillas + 6 estilos
+  plantillas.js          Motor de plantillas + 3 estilos
   unicode.js             Encabezados Unicode
   fechas.js              Fechas de calendario
   respaldo.js            Copias, CSV, duplicados, búsqueda
@@ -38,9 +38,9 @@ Abrir `http://localhost:8080`.
 
 Pruebas:
 ```
-npm test                                  # 53 pruebas de núcleo
+npm test                                  # 55 pruebas de núcleo
 node tools/servidor.js 8765 &             # y luego:
-python3 tests/e2e_navegador.py            # 27 verificaciones de interfaz (requiere Playwright + Chrome)
+python3 tests/e2e_navegador.py            # 28 verificaciones de interfaz (requiere Playwright + Chrome)
 ```
 
 ## Publicar gratis con HTTPS (necesario para instalar en iPhone)
@@ -66,7 +66,7 @@ Importante: los datos de la app instalada están separados de los de Safari. Us�
 ## Actualizar
 
 1. Reemplazar los archivos en el repositorio.
-2. En `sw.js` cambiar `VERSION` (ej. `reservas-uatre-v1.0.3`) y en `src/app.js` `VERSION_APP`. Si agregás archivos nuevos, sumarlos a `RECURSOS` en `sw.js`.
+2. En `sw.js` cambiar `VERSION` (ej. `reservas-uatre-v1.0.5`) y en `src/app.js` `VERSION_APP`. Si agregás archivos nuevos, sumarlos a `RECURSOS` en `sw.js`.
 3. Al abrir la app con conexión aparece "Hay una actualización disponible" → **Actualizar**. Las reservas y ajustes se conservan.
 
 ## Copias de seguridad
