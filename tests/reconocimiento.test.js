@@ -245,3 +245,12 @@ test('Dirección, localidad y rótulos con cantidad no quedan como texto no inte
   const r2 = uno('hotel 8\n3 noches\nentra 4/12/26 sale 8/12/26');
   assert.ok(r2.avisos.some((a) => /3 noches pero las fechas dan 4/.test(a.msg)));
 });
+
+test('"Alojamiento: Bungalow" no es un pasajero y cuenta 1 bungalow; rango 23/01 al 30/01', () => {
+  const r = uno('22 de agosto\nReserva 1470\nDario Petrochi\nAlojamiento: Bungalow\nuatre\n23/01 al 30/01');
+  assert.deepEqual(r.pasajeros.map((p) => p.nombre), ['Dario Petrochi']);
+  assert.equal(r.cantidadCabanas, 1);
+  assert.equal(r.ingreso, '2027-01-23');
+  assert.equal(r.egreso, '2027-01-30');
+  assert.deepEqual(r.noInterpretado, []);
+});

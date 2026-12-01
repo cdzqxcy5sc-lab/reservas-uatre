@@ -36,7 +36,7 @@ const STOP = new Set(('dni d.n.i documento doc entra entran entrada ingreso ingr
   'marido mujer senor senora sr sra familia grupo tambien mas u s/c gratuito gratuita cada c/u p/p p/n diario diaria importe precio ' +
   'monto valor contacto movil desde hasta lunes martes miercoles jueves viernes sabado domingo hoy manana ' +
   'numeros nombre nombres apellido apellidos datos documentos dnis ocupantes integrantes fechas lista listado detalle detalles ' +
-  'titulares pasajera pasajeras acompanantes info informacion consulta solicitud').split(/\s+/));
+  'titulares pasajera pasajeras acompanantes info informacion consulta solicitud alojamiento alojamientos unidad unidades tipo').split(/\s+/));
 const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'da', 'di', 'van', 'von']);
 const RX_MENOR = /\b(menor(es)?|nin[oa]s?|bebes?|hij[oa]s?|chic[oa]s?|nene|nena)\b/;
 
@@ -188,7 +188,7 @@ function analizarLinea(o, indice) {
     agregar(m.index, m.index + m[0].length, +m[1], mes, m[4], 'ingreso');
     fechas[fechas.length - 1].rangoFin = { d: +m[2], m: mes, y: anio(m[4]) };
   }
-  const rxRangoNum = /\b(?:del?\s+)?(\d{1,2})\s*(?:al|a|-)\s*(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{4}|\d{2}))?(?![\d/])/g;
+  const rxRangoNum = /(?<![\d/.\-])\b(?:del?\s+)?(\d{1,2})\s*(?:al|a|-)\s*(\d{1,2})[/.\-](\d{1,2})(?:[/.\-](\d{4}|\d{2}))?(?![\d/])/g;
   for (const m of [...w.matchAll(rxRangoNum)]) {
     const mes = +m[3];
     if (mes < 1 || mes > 12) continue;
@@ -263,6 +263,9 @@ function analizarLinea(o, indice) {
     out.conteos.push({ tipo: t, cant });
     return ' '.repeat(m.length);
   });
+
+  // Unidad en singular ("bungalow", "cabaña") sin cantidad = 1 unidad
+  if (/\b(bungalow|cabana)\b(?!s)/.test(normLen(o)) && !out.conteos.some((c) => c.tipo === 'cabanas')) out.unidadSingular = true;
 
   // 8) Habitación / cabaña N.º
   w = w.replace(/\b(?:hab(?:itacion)?|habit|depto|dpto)\b\.?\s*(?:n\.?\s?[°º]\.?|nro\.?|#|:)?\s*(\d{1,4}[a-z]?)\b/g, (m, n) => {
@@ -448,6 +451,7 @@ function interpretarSegmento(lineas, indice, hoy) {
       else { r.numero = lista; r.numeroConfianza = 'alta'; }
     }
     if (L.nochesDeclaradas) r.nochesDeclaradas = L.nochesDeclaradas;
+    if (L.unidadSingular) r._unidadSingular = true;
     if (L.estado) r.estado = L.estado;
     if (L.alojamiento) r.alojamiento = L.alojamiento;
     if (L.habitacion) r.habitacion = L.habitacion;
@@ -545,6 +549,9 @@ function interpretarSegmento(lineas, indice, hoy) {
       r.noInterpretado.push(...L.sueltos);
     }
   }
+
+  if (!r.cantidadCabanas && r._unidadSingular) r.cantidadCabanas = 1;
+  delete r._unidadSingular;
 
   // Establecimiento
   const distintos = [...new Set(ests.map((e) => e.id))];

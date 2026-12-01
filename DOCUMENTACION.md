@@ -114,3 +114,7 @@ Usan formatos nativos de WhatsApp: *negrita*, _cursiva_, > cita (bloque de fecha
 ## 14. Alojamiento (v1.1.6)
 
 Los hoteles no informan tipo ni número de habitación en el mensaje. Solo el Complejo 22 de Agosto informa alojamiento, como "bungalow(s)" (cantidad y número opcional). El texto reconoce "bungalow/bungalows" igual que "cabaña/cabañas".
+
+## 15. Orden de los mensajes (v1.1.8)
+
+Los tres estilos siguen el mismo orden: 1) reserva y establecimiento; 2) titular con DNI, su condición (Afiliado UATRE, CGT, Particular o Cortesía) y acompañantes; 3) estadía (ingreso, egreso, noches, bungalow); 4) importe y observaciones; 5) dirección y teléfono. Si las categorías son mixtas, la condición va al lado de cada pasajero.

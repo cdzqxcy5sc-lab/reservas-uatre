@@ -42,7 +42,7 @@ with sync_playwright() as p:
     pg.click('#procesar')
     pg.wait_for_selector('#mensaje')
     msj = pg.input_value('#mensaje')
-    ok('𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬' in msj and 'Ana Ejemplo, DNI 30.123.456' in msj and '4 noches · Cortesía' in msj, 'Mensaje del ejemplo A generado')
+    ok('𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬' in msj and 'Ana Ejemplo, DNI 30.123.456' in msj and 'Estadía: 4 noches' in msj, 'Mensaje del ejemplo A generado')
     ok('Hotel 8 de Octubre (reconocido)' in pg.inner_text('#estDetectado'), 'Establecimiento reconocido en el encabezado')
     pg.screenshot(path=f'{CAPT}/02-ejemplo-a.png', full_page=True)
 

@@ -15,9 +15,17 @@ const A = 'hotel 8 octubre\n1960\nAna Ejemplo\n30123456\nentra 4/12/26\nsale 8/1
 test('Ejemplo A — Ejecutivo produce el mensaje esperado', () => {
   const m = mensaje(uno(A), cfg, cfg.plantillas[0]);
   assert.equal(m, [
-    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '*Hotel 8 de Octubre*, Necochea', '', 'Ana Ejemplo, DNI 30.123.456', '',
-    'Ingreso: 04/12/2026, 14:00 hs', 'Egreso: 08/12/2026, 10:00 hs', '4 noches · Cortesía, sin cargo', '', 'Calle 83 N.º 601 · (02262) 491924',
+    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '*Hotel 8 de Octubre*, Necochea', '',
+    'Titular: Ana Ejemplo, DNI 30.123.456', 'Condición: Cortesía, sin cargo', '',
+    'Ingreso: 04/12/2026, 14:00 hs', 'Egreso: 08/12/2026, 10:00 hs', 'Estadía: 4 noches', '', 'Calle 83 N.º 601 · (02262) 491924',
   ].join('\n'));
+});
+
+test('Mixta: la condición va junto a cada pasajero', () => {
+  const r = uno('Hotel 8\nJuan Pérez uatre\nAna Gómez cgt\nentra 5/1/27 sale 7/1/27');
+  const m = mensaje(r, cfg, cfg.plantillas[1]);
+  assert.ok(m.includes('Titular: Juan Pérez (Afiliado UATRE)'), m);
+  assert.ok(m.includes('Acompañante: Ana Gómez (Afiliado CGT)'), m);
 });
 
 test('Las tres plantillas generan mensajes sin variables crudas ni avisos', () => {
@@ -34,7 +42,7 @@ test('Las tres plantillas generan mensajes sin variables crudas ni avisos', () =
 
 test('Mensaje incompleto: solo con un nombre', () => {
   const m = mensaje(uno('Juan Pérez'), cfg, cfg.plantillas[0]);
-  assert.equal(m, '𝗥𝗘𝗦𝗘𝗥𝗩𝗔\n\nJuan Pérez');
+  assert.equal(m, '𝗥𝗘𝗦𝗘𝗥𝗩𝗔\n\nTitular: Juan Pérez');
 });
 
 test('Plantilla con variables faltantes oculta líneas, etiquetas y separadores', () => {
