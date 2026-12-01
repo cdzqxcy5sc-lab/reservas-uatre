@@ -123,7 +123,7 @@ export function lineaTieneNumeroReserva(linea) {
 }
 
 function RX_RES() {
-  return /(?:\breservas?\b|\bres\b\.?|\bnr\b|\bnro\b\.?|\bnumero\b|\bn\.?\s?[°º]\.?|#)\s*(?:de\s+reserva\s*)?(?:n\.?\s?[°º]\.?|nro\.?|numero|#|:|-)?\s*(\d{1,6})(?![\d.])/g;
+  return /(?:\breservas?\b|\bres\b\.?|\bnr\b|\bnro\b\.?|\bnumero\b|\bn\.?\s?[°º]\.?|#)\s*(?:de\s+reserva\s*)?(?:n\.?\s?[°º]\.?|nro\.?|numero|#|:|-)?\s*(\d{1,6}(?![\d.])(?:\s*(?:,|\/|·|&|\+|\by\b|\be\b)\s*#?\s*\d{2,6}(?![\d.])(?!\s*(?:adult|mayor|menor|nin|chic|beb|hij|pasaj|person|pax|huesp|caban|hab|noche|ano|anio|dia|mes|hs|h\b)))*)/g;
 }
 
 // ---------- Análisis de una línea ----------
@@ -226,8 +226,8 @@ function analizarLinea(o, indice) {
   });
 
   // 6) Número de reserva
-  w = w.replace(RX_RES(), (m, num) => {
-    out.numeros.push(num.replace(/^0+(?=\d)/, '') === num ? num : num);
+  w = w.replace(RX_RES(), (m, lista) => {
+    out.numeros.push(...lista.split(/[^\d]+/).filter(Boolean));
     return ' '.repeat(m.length);
   });
 
@@ -421,9 +421,11 @@ function interpretarSegmento(lineas, indice, hoy) {
     ests.push(...L.establecimientos);
     if (L.telefonoDescartado) av('info', 'telefono', 'Se detectó un teléfono personal: no se usa en el mensaje ni se guarda.');
 
-    for (const n of L.numeros) {
-      if (r.numero && r.numero !== n) av('contradiccion', 'numero', `Hay más de un número de reserva (${r.numero} y ${n}).`);
-      else { r.numero = n; r.numeroConfianza = 'alta'; }
+    if (L.numeros.length) {
+      // Varios números en una misma línea = una estadía con varias reservas ("reservas 1960 y 1961")
+      const lista = [...new Set(L.numeros)].join(' / ');
+      if (r.numero && r.numero !== lista) av('contradiccion', 'numero', `Hay más de un número de reserva (${r.numero} y ${lista}).`);
+      else { r.numero = lista; r.numeroConfianza = 'alta'; }
     }
     if (L.estado) r.estado = L.estado;
     if (L.alojamiento) r.alojamiento = L.alojamiento;

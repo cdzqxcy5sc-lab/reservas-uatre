@@ -101,3 +101,8 @@ Niveles de confianza: alias débiles ("Cabañas", "MB"), "8 de Octubre"/"22 de A
 ## 11. Interfaz simplificada (v1.0.5)
 
 Pantalla principal: entrada → mensaje (con línea de resumen y faltantes) → Copiar/Compartir. El formulario completo de datos, pasajeros e importe queda dentro de "Más datos y edición", cerrado por defecto.
+
+## 12. Varias reservas en un mensaje (v1.0.6)
+
+- "reservas 1960 y 1961" (o "1960, 1961", "1960/1961") en una línea: una sola reserva con varios números; encabezado en plural.
+- Varias reservas en bloques separados: si comparten establecimiento, fechas, categoría y estado, la opción "Un solo mensaje con todas las reservas" (activada automáticamente) las une: pasajeros juntos, números juntos y datos comunes una sola vez. Si difieren, van una debajo de la otra en el mismo mensaje.

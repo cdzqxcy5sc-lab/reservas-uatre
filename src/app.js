@@ -1,6 +1,6 @@
 // Interfaz de Reservas UATRE. Vanilla JS, sin dependencias.
 import { configBase, migrarConfig, CATEGORIAS, etiquetaCategoria, establecimientoVacio, ESTABLECIMIENTOS_BASE } from './core/config.js';
-import { procesarTexto, evaluar, mensaje as generarMsj, establecimientoDe } from './core/motor.js';
+import { procesarTexto, evaluar, mensaje as generarMsj, establecimientoDe, mensajeAgrupado, fusionarReservas } from './core/motor.js';
 import { pasajeroVacio } from './core/reconocimiento.js';
 import { PLANTILLAS_BASE, VARIABLES, construirVariables, generarMensaje } from './core/plantillas.js';
 import { calcular } from './core/tarifas.js';
@@ -10,7 +10,7 @@ import { formatearMoneda, formatearDni, uid, clonar } from './core/texto.js';
 import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from './core/respaldo.js';
 import * as db from './almacenamiento.js';
 
-export const VERSION_APP = '1.0.5';
+export const VERSION_APP = '1.0.7';
 
 // ---------- Estado ----------
 const S = {
@@ -245,7 +245,7 @@ function vistaNueva(app) {
   });
 
   app.append(
-    h('div', { class: 'cabecera' },
+    h('div', { class: 'cabecera banda' },
       h('div', { class: 'marca' }, h('img', { src: 'icons/logo-uatre.png', alt: 'UATRE', class: 'logo', width: '48', height: '48' }),
         h('div', {}, h('h1', {}, 'Reservas UATRE'), h('div', { class: 'sub', id: 'estDetectado' }, 'Nueva reserva'))),
       h('div', { class: 'acciones' }, h('button', { class: 'icono', 'aria-label': 'Ajustes', onclick: () => irA('ajustes') }, '⚙︎'))),
@@ -320,6 +320,7 @@ async function procesar() {
   ses.items = items;
   ses.sel = 0;
   ses.agrupadoManual = null;
+  ses.agrupado = items.length > 1 && !!fusionarReservas(items.map((x) => x.datos));
   for (const it of items) {
     evaluarItem(it);
     await guardarItem(it);
@@ -339,8 +340,13 @@ function itemActual() {
   return S.sesion.items[S.sesion.sel];
 }
 
+let avisoManual = 0;
 function cambio(item, rerenderDatos = false) {
   evaluarItem(item);
+  if ((item.mensajeManual != null || S.sesion.agrupadoManual != null) && Date.now() - avisoManual > 8000) {
+    avisoManual = Date.now();
+    toast('El mensaje fue editado a mano: tocá "Descartar edición manual" para ver los cambios');
+  }
   if (rerenderDatos) renderResultado();
   else actualizarDerivados();
   guardarDiferido(item);
@@ -361,7 +367,7 @@ function renderResultado() {
         class: 'chip' + (i === ses.sel ? ' activo' : ''), role: 'tab', 'aria-selected': String(i === ses.sel),
         onclick: () => { ses.sel = i; renderResultado(); },
       }, it.datos.numero ? `#${it.datos.numero}` : `Reserva ${i + 1}`, it.ev?.incompleta ? ' ·' : ''))),
-      h('label', { class: 'check', style: 'margin-top:10px' }, h('input', { type: 'checkbox', checked: ses.agrupado, onchange: (e) => { ses.agrupado = e.target.checked; ses.agrupadoManual = null; actualizarDerivados(); } }), 'Generar un único mensaje agrupado')));
+      h('label', { class: 'check', style: 'margin-top:10px' }, h('input', { type: 'checkbox', checked: ses.agrupado, onchange: (e) => { ses.agrupado = e.target.checked; ses.agrupadoManual = null; for (const it of ses.items) it.plantillaId = itemActual().plantillaId; actualizarDerivados(); } }), 'Un solo mensaje con todas las reservas')));
   }
   cont.append(
     tarjetaPrevia(item),
@@ -565,7 +571,22 @@ function actualizarDerivados() {
   const { avisos, est, calc } = item.ev;
   // avisos
   const ul = $('#avisos');
-  if (ul) ul.replaceChildren(...avisos.filter((a) => a.nivel !== 'info' && a.nivel !== 'faltante').map((a) => h('li', { class: a.nivel }, a.msg)));
+  if (ul) {
+    const visibles = avisos.filter((a) => (a.nivel !== 'info' && a.nivel !== 'faltante') || a.campo === 'texto');
+    ul.replaceChildren(...visibles.map((a) => (a.campo === 'texto' && item.datos.noInterpretado?.length
+      ? h('li', { class: 'ambiguo', style: 'flex-wrap:wrap' },
+        h('span', { class: 'crece' }, `No entendí: "${item.datos.noInterpretado.join(', ')}"`),
+        h('button', { class: 'chico', onclick: () => {
+          const d = item.datos;
+          d.observaciones = [d.observaciones, d.noInterpretado.join(', ')].filter(Boolean).join(' · ');
+          d.noInterpretado = [];
+          d.avisos = d.avisos.filter((x) => x.campo !== 'texto');
+          renderResultado();
+          guardarDiferido(item);
+          toast('Agregado al mensaje como observación');
+        } }, 'Agregar al mensaje'))
+      : h('li', { class: a.nivel }, a.msg))));
+  }
   const lr = $('#lineaResumen');
   if (lr) {
     const d = item.datos;
@@ -598,7 +619,12 @@ function actualizarDerivados() {
   if (ta) {
     const ses = S.sesion;
     let txt;
-    if (ses.agrupado && ses.items.length > 1) txt = ses.agrupadoManual ?? ses.items.map((it) => textoItem(it)).join('\n\n— — — — — — — —\n\n');
+    if (ses.agrupado && ses.items.length > 1) {
+      const g = mensajeAgrupado(ses.items, S.cfg, plantillaPorId(item.plantillaId), S.opc);
+      txt = ses.agrupadoManual ?? g.texto;
+      const lr2 = $('#lineaResumen');
+      if (lr2) lr2.textContent = g.unificado ? `Un solo mensaje con ${ses.items.length} reservas (misma estadía).` : 'Las reservas tienen establecimiento, fechas o categoría distintos: van una debajo de la otra en el mismo mensaje.';
+    }
     else txt = textoItem(item);
     if (document.activeElement !== ta) ta.value = txt;
     const rest = $('#restaurar');

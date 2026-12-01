@@ -19,10 +19,10 @@ export const SEPARADORES = {
 };
 
 export const VARIABLES = {
-  Reserva: ['reserva', 'estado_reserva', 'frase_estado', 'observaciones', 'encabezado'],
+  Reserva: ['reserva', 'titulo_reserva', 'estado_reserva', 'frase_estado', 'observaciones', 'encabezado'],
   Establecimiento: ['establecimiento', 'emoji_establecimiento', 'direccion_establecimiento', 'referencia', 'localidad', 'provincia', 'telefono_establecimiento', 'ubicacion_maps', 'condiciones'],
   Pasajeros: ['titular', 'nombre', 'apellido', 'dni', 'pasajeros', 'pasajeros_linea', 'acompanantes', 'resumen_pasajeros', 'cantidad_pasajeros', 'cantidad_adultos', 'cantidad_menores'],
-  Estadía: ['ingreso', 'egreso', 'dia_ingreso', 'dia_egreso', 'hora_ingreso', 'hora_egreso', 'noches', 'alojamiento', 'habitacion', 'cantidad_cabanas'],
+  Estadía: ['ingreso', 'egreso', 'dia_ingreso', 'dia_egreso', 'hora_ingreso', 'hora_egreso', 'noches', 'alojamiento', 'detalle_alojamiento', 'habitacion', 'cantidad_cabanas'],
   Tarifas: ['categoria', 'modalidad', 'tarifa_diaria', 'importe_total', 'bonificacion'],
   Formato: ['separador', 'saludo', 'despedida'],
 };
@@ -78,7 +78,9 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   const ordenados = titular ? [titular, ...pasNombre.filter((p) => p !== titular)] : pasNombre;
   const pers = personasDeReserva(r);
   const v = {};
-  v.reserva = r.numero || '';
+  const nums = String(r.numero || '').split(/\s*[\/,·]\s*|\s+y\s+/).map((x) => x.replace(/^#/, '').trim()).filter(Boolean);
+  v.reserva = nums.join(' · ');
+  v.titulo_reserva = nums.length > 1 ? 'Números de reserva' : 'Número de reserva';
   v.estado_reserva = ESTADOS[r.estado] || '';
   v.frase_estado = r.estado === 'pendiente' ? 'Tu reserva se encuentra pendiente de confirmación' : r.estado === 'cancelada' ? 'Te informamos que tu reserva fue cancelada' : 'Te confirmamos tu reserva';
   v.observaciones = r.observaciones || '';
@@ -126,6 +128,7 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.alojamiento = aloj;
   v.habitacion = o.mostrarAlojamiento ? r.habitacion || '' : '';
   v.cantidad_cabanas = o.mostrarAlojamiento && est?.tipoTarifa === 'cabana' && r.cantidadCabanas ? `${r.cantidadCabanas} cabaña${r.cantidadCabanas > 1 ? 's' : ''}` : '';
+  v.detalle_alojamiento = [v.alojamiento, v.habitacion && `Hab. ${v.habitacion}`, v.cantidad_cabanas].filter(Boolean).join(' · ');
   v.categoria = r.categoria && r.categoria !== 'mixta' ? etiquetaCategoria(r.categoria) : '';
   v.modalidad = r.categoria === 'cortesia' ? 'Cortesía — Sin cargo' : v.categoria;
   const importeOk = calc && (calc.estado === 'ok' || calc.estado === 'manual');
@@ -137,9 +140,13 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.separador = SEPARADORES[pl.separador ?? 'fino'] ?? '';
   const enc = pl.encabezado || { texto: 'RESERVA', estilo: 'normal' };
   let encTxt = enc.texto || 'RESERVA';
-  if (enc.mostrarEstado !== false && r.estado && r.estado !== 'confirmada') encTxt += ' ' + ESTADOS[r.estado].toUpperCase();
-  else if (enc.mostrarEstado !== false && r.estado === 'confirmada' && !/CONFIRMAD/i.test(encTxt)) encTxt += ' CONFIRMADA';
-  if (enc.mostrarNumero !== false && r.numero) encTxt += ` #${r.numero}`;
+  if (nums.length > 1) encTxt = encTxt.replace(/^(reserva)$/i, (x) => x + (x === x.toUpperCase() ? 'S' : 's'));
+  const mayus = encTxt === encTxt.toUpperCase();
+  const fmtEst = (x) => (mayus ? x.toUpperCase() : x.toLowerCase());
+  if (enc.mostrarEstado !== false && r.estado && r.estado !== 'confirmada') encTxt += ' ' + fmtEst(ESTADOS[r.estado]);
+  else if (enc.mostrarEstado !== false && r.estado === 'confirmada' && !/CONFIRMAD/i.test(encTxt)) encTxt += ' ' + fmtEst('Confirmada');
+  if (enc.mostrarEstado !== false && nums.length > 1) encTxt = encTxt.replace(/ (confirmada|pendiente|cancelada)$/i, (m) => m + (mayus ? 'S' : 's'));
+  if (enc.mostrarNumero !== false && nums.length) encTxt += ' ' + nums.map((n) => `#${n}`).join(' · ');
   v.encabezado = estilizar(encTxt, enc.estilo);
   v.saludo = pl.saludo ? renderTexto(pl.saludo, v) : '';
   v.despedida = pl.despedida ? renderTexto(pl.despedida, v) : '';
@@ -170,7 +177,11 @@ export function renderTexto(txt, v) {
   for (const l of t.split('\n')) {
     const vs = varsEn(l);
     if (vs.some((n) => vacia(v, n))) continue;
-    if (l.includes('\u0000') && !l.includes('\u0001')) continue;
+    if (l.includes('\u0000') && !l.includes('\u0001')) {
+      // Todos los segmentos vacíos: se quita si lo que queda es solo un rótulo ("Alojamiento:") o no tiene texto
+      const literal = l.replace(/\u0000/g, '').replace(/\{\{[^}]*\}\}/g, '').trim();
+      if (!/[\p{L}\p{N}]/u.test(literal) || /:\s*[*_~]*\s*$/.test(literal)) continue;
+    }
     let s = sustituir(l.replace(/[\u0000\u0001]/g, ''), v);
     if (l.trim()) {
       s = s.replace(/^\s*[·—–|]\s+/, '').replace(/([:(])\s*[·—–|]\s+/g, '$1 ').replace(/\s+[·—–|]\s*$/, '');
@@ -223,7 +234,7 @@ export function generarMensaje(plantilla, vars, opc = {}) {
 const b = (id, nombre, texto) => ({ id, nombre, texto, visible: true });
 
 // Subir este número cuando cambian las plantillas originales: se actualizan solas al abrir la app.
-export const VERSION_PLANTILLAS = 3;
+export const VERSION_PLANTILLAS = 4;
 
 export const PLANTILLAS_BASE = [
   {
@@ -235,7 +246,7 @@ export const PLANTILLAS_BASE = [
       b('enc', 'Encabezado', '{{encabezado}}'),
       b('est', 'Establecimiento', '*{{establecimiento}}*\n{{direccion_establecimiento}}[[ — {{localidad}}]]'),
       b('pas', 'Pasajeros', '{{pasajeros}}\n[[{{resumen_pasajeros}}]]'),
-      b('fec', 'Estadía', '*Ingreso:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Egreso:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]\n[[*Modalidad:* {{modalidad}}]]\n*Alojamiento:* [[{{alojamiento}}]][[ · Hab. {{habitacion}}]][[ · {{cantidad_cabanas}}]]'),
+      b('fec', 'Estadía', '*Ingreso:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Egreso:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]\n[[*Modalidad:* {{modalidad}}]]\n[[*Alojamiento:* {{detalle_alojamiento}}]]'),
       b('imp', 'Importe', '[[*Importe total:* {{importe_total}}]]'),
       b('obs', 'Observaciones', '[[_{{observaciones}}_]]'),
       b('con', 'Contacto', 'Contacto: {{telefono_establecimiento}}'),
@@ -249,8 +260,8 @@ export const PLANTILLAS_BASE = [
     bloques: [
       b('enc', 'Encabezado', '🌾 *UATRE*\n{{encabezado}}\n{{separador}}'),
       b('est', 'Establecimiento', '[[{{emoji_establecimiento}} ]]*{{establecimiento}}* - 🌾 UATRE\n{{direccion_establecimiento}}[[ — {{localidad}}]]\n[[Tel.: {{telefono_establecimiento}}]]\n{{separador}}'),
-      b('res', 'Reserva y titular', '[[🔖 *Número de reserva:* {{reserva}}]]\n[[*Titular:* {{titular}}]][[ — DNI {{dni}}]]\n[[*Acompañantes:*\n{{acompanantes}}]]\n[[*Pasajeros:* {{resumen_pasajeros}}]]\n[[*Condición:* {{modalidad}}]]\n[[*Estado:* {{estado_reserva}}]]\n{{separador}}'),
-      b('alo', 'Alojamiento y fechas', '🏡 *Alojamiento*[[: {{alojamiento}}]][[ · Hab. {{habitacion}}]][[ · {{cantidad_cabanas}}]]\n*Check-in:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Check-out:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]'),
+      b('res', 'Reserva y titular', '[[🔖 *{{titulo_reserva}}:* {{reserva}}]]\n[[*Titular:* {{titular}}]][[ — DNI {{dni}}]]\n[[*Acompañantes:*\n{{acompanantes}}]]\n[[*Pasajeros:* {{resumen_pasajeros}}]]\n[[*Condición:* {{modalidad}}]]\n[[*Estado:* {{estado_reserva}}]]\n{{separador}}'),
+      b('alo', 'Alojamiento y fechas', '🏡 *Alojamiento*[[: {{detalle_alojamiento}}]]\n*Check-in:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Check-out:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]'),
       b('imp', 'Importe', '{{separador}}\n[[Tarifa diaria: {{tarifa_diaria}}]]\n[[*Importe total: {{importe_total}}*]]'),
       b('obs', 'Observaciones', '{{separador}}\n[[_Observaciones: {{observaciones}}_]]'),
     ],
@@ -263,7 +274,7 @@ export const PLANTILLAS_BASE = [
     bloques: [
       b('enc', 'Encabezado', '{{encabezado}}\n_{{establecimiento}}_\n[[_{{direccion_establecimiento}}, {{localidad}}_]]\n{{separador}}'),
       b('pas', 'Huéspedes', '[[*Huéspedes*\n{{pasajeros}}]]\n[[_{{resumen_pasajeros}}_]]'),
-      b('fec', 'Fechas', '*Llegada* · {{ingreso}}[[ · _{{hora_ingreso}}_]]\n*Partida* · {{egreso}}[[ · _hasta las {{hora_egreso}}_]]\n[[_{{noches}}_]][[ · _{{modalidad}}_]]\n[[_{{alojamiento}}_]][[ · _Hab. {{habitacion}}_]][[ · _{{cantidad_cabanas}}_]]'),
+      b('fec', 'Fechas', '*Llegada* · {{ingreso}}[[ · _{{hora_ingreso}}_]]\n*Partida* · {{egreso}}[[ · _{{hora_egreso}}_]]\n[[_{{noches}}_]][[ · _{{modalidad}}_]]\n[[_{{detalle_alojamiento}}_]]'),
       b('imp', 'Importe', '[[_Importe total:_ *{{importe_total}}*]]'),
       b('obs', 'Observaciones', '[[_{{observaciones}}_]]'),
       b('con', 'Contacto', '{{separador}}\n[[_Consultas: {{telefono_establecimiento}}_]]\n{{despedida}}'),

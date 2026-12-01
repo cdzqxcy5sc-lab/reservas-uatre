@@ -1,13 +1,13 @@
 :root {
-  --primario: #0E4D5C;
-  --primario-2: #136374;
-  --primario-suave: rgba(14, 77, 92, 0.09);
-  --fondo: #FAF8F5;
+  --primario: #366394;
+  --primario-2: #2B5079;
+  --primario-suave: rgba(54, 99, 148, 0.1);
+  --fondo: #F3F5FA;
   --tarjeta: #FFFFFF;
   --texto: #1C1C1E;
   --texto-2: #5F6368;
   --borde: rgba(0, 0, 0, 0.08);
-  --campo: #F3F1EE;
+  --campo: #EDF0F6;
   --rojo: #B3261E;
   --rojo-suave: rgba(179, 38, 30, 0.09);
   --ambar: #8A5A00;
@@ -23,15 +23,15 @@
 }
 :root[data-tema="oscuro"] { color-scheme: dark; }
 :root[data-tema="oscuro"], :root[data-tema="auto"].oscuro-sistema {
-  --primario: #5CB3C4;
-  --primario-2: #7CC6D4;
-  --primario-suave: rgba(92, 179, 196, 0.14);
-  --fondo: #1B1C1E;
-  --tarjeta: #252628;
+  --primario: #93ABDF;
+  --primario-2: #AFC1EA;
+  --primario-suave: rgba(147, 171, 223, 0.15);
+  --fondo: #151A23;
+  --tarjeta: #1E2532;
   --texto: #F2F2F2;
   --texto-2: #A4A7AB;
   --borde: rgba(255, 255, 255, 0.09);
-  --campo: #2F3033;
+  --campo: #29313F;
   --rojo: #F2867D;
   --rojo-suave: rgba(242, 134, 125, 0.13);
   --ambar: #E8B65C;
@@ -97,7 +97,7 @@ button, .boton {
 button:active { transform: scale(0.97); }
 button:disabled { opacity: .45; }
 button.primario { background: var(--primario); color: #fff; }
-:root[data-tema="oscuro"] button.primario, :root.oscuro-sistema[data-tema="auto"] button.primario { color: #10282E; }
+:root[data-tema="oscuro"] button.primario, :root.oscuro-sistema[data-tema="auto"] button.primario { color: #14223A; }
 button.peligro { background: var(--rojo-suave); color: var(--rojo); }
 button.texto { background: transparent; padding: 8px 6px; min-height: 36px; }
 button.chico { font-size: 0.82rem; padding: 6px 10px; min-height: 32px; border-radius: 9px; }
@@ -111,7 +111,7 @@ button.icono { width: 40px; padding: 0; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: 0 0 auto; border-radius: 999px; padding: 6px 12px; font-size: 0.84rem; min-height: 32px; background: var(--gris-suave); color: var(--texto); font-weight: 500; }
 .chip.activo { background: var(--primario); color: #fff; }
-:root[data-tema="oscuro"] .chip.activo, :root.oscuro-sistema[data-tema="auto"] .chip.activo { color: #10282E; }
+:root[data-tema="oscuro"] .chip.activo, :root.oscuro-sistema[data-tema="auto"] .chip.activo { color: #14223A; }
 
 .etiqueta { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 600; border-radius: 6px; padding: 2px 7px; background: var(--gris-suave); color: var(--texto-2); }
 .etiqueta.ok { background: var(--verde-suave); color: var(--verde); }
@@ -204,3 +204,13 @@ details.mas[open] > summary::after { content: "Ocultar"; }
 #avisos:empty { display: none; }
 #avisos { margin: 0 0 12px; }
 #faltantes:empty, #lineaResumen:empty { display: none; }
+
+/* Banda institucional (colores UATRE) */
+.banda { background: linear-gradient(180deg, #366394, #2F5885); color: #fff; border-radius: 16px; padding: 12px 14px; margin: 4px 0 12px; }
+.banda h1 { color: #fff; font-size: 1.35rem; margin: 0; }
+.banda .sub { color: rgba(255, 255, 255, 0.85); }
+.banda .icono { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.banda .logo { background: #fff; border-radius: 12px; padding: 3px; width: 50px; height: 50px; }
+:root[data-tema="oscuro"] .banda, :root.oscuro-sistema[data-tema="auto"] .banda { background: linear-gradient(180deg, #2B4E75, #22405F); }
+.chip.activo { box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); }
+.botonera > button { min-width: 0; padding-left: 6px; padding-right: 6px; }

@@ -106,7 +106,7 @@ with sync_playwright() as p:
     pg.click('#procesar')
     pg.wait_for_selector('text=2 reservas detectadas')
     ok(pg.locator('#resultado .chip:has-text("#101")').count() == 1, 'Dos reservas detectadas')
-    pg.click('text=Generar un único mensaje agrupado')
+    pg.click('text=Un solo mensaje con todas las reservas')
     mm = pg.input_value('#mensaje')
     ok('Ana Paz' in mm and 'Luis Díaz' in mm, 'Mensaje agrupado')
     # Mover pasajero a la otra reserva

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { configBase, migrarConfig } from '../src/core/config.js';
 import { interpretar } from '../src/core/reconocimiento.js';
-import { mensaje, evaluar } from '../src/core/motor.js';
+import { mensaje, evaluar, mensajeAgrupado, fusionarReservas } from '../src/core/motor.js';
 import { renderTexto, generarMensaje } from '../src/core/plantillas.js';
 import { estilizar } from '../src/core/unicode.js';
 import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from '../src/core/respaldo.js';
@@ -143,4 +143,29 @@ test('Migración: quedan las 3 originales actualizadas; las personalizadas se co
   assert.deepEqual(m.plantillas.map((p) => p.id), ['p01-ejecutivo', 'p02-institucional', 'p03-boutique', 'p-mia']);
   assert.equal(m.plantillas[0].despedida, '');
   assert.equal(m.plantillaPredeterminada, 'p01-ejecutivo');
+});
+
+test('Varios números de reserva en una línea → un mensaje con todos', () => {
+  const r = uno('Hotel 8\nreservas 1960 y 1961\nAna Paz\nLuis Díaz\nentra 4/12/26 sale 8/12/26\ncortesia');
+  assert.equal(r.numero, '1960 / 1961');
+  const m = mensaje(r, cfg, cfg.plantillas[0]);
+  assert.ok(m.startsWith('𝗥𝗘𝗦𝗘𝗥𝗩𝗔𝗦 #𝟭𝟵𝟲𝟬 · #𝟭𝟵𝟲𝟭'), m);
+  assert.ok(mensaje(r, cfg, cfg.plantillas[1]).includes('🔖 *Números de reserva:* 1960 · 1961'));
+  assert.equal(uno('reserva 2025, 2 adultos uatre').numero, '2025');
+  assert.equal(uno('nr 10/11/12').numero !== undefined, true);
+});
+
+test('Reservas separadas de la misma estadía se unen en un solo mensaje', () => {
+  const rs = interpretar('Hotel 8\nreserva 100\nAna Paz\nentra 5/1/27 sale 8/1/27 uatre\n\nreserva 101\nLuis Díaz\nentra 5/1/27 sale 8/1/27 uatre', cfg, { hoy }).reservas;
+  assert.equal(rs.length, 2);
+  const f = fusionarReservas(rs);
+  assert.equal(f.numero, '100 / 101');
+  assert.deepEqual(f.pasajeros.map((p) => [p.nombre, p.titular]), [['Ana Paz', true], ['Luis Díaz', false]]);
+  const g = mensajeAgrupado(rs.map((datos) => ({ datos })), cfg, cfg.plantillas[0]);
+  assert.ok(g.unificado);
+  assert.equal((g.texto.match(/Hotel 8 de Octubre/g) || []).length, 1);
+  assert.ok(g.texto.includes('Ana Paz') && g.texto.includes('Luis Díaz'));
+  // distinta estadía → uno debajo del otro
+  rs[1].egreso = '2027-01-09';
+  assert.equal(mensajeAgrupado(rs.map((datos) => ({ datos })), cfg, cfg.plantillas[0]).unificado, false);
 });
