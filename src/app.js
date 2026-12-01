@@ -10,7 +10,7 @@ import { formatearMoneda, formatearDni, uid, clonar } from './core/texto.js';
 import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from './core/respaldo.js';
 import * as db from './almacenamiento.js';
 
-export const VERSION_APP = '1.1.4';
+export const VERSION_APP = '1.1.6';
 
 // ---------- Estado ----------
 const S = {
@@ -406,10 +406,8 @@ function tarjetaDatos(item) {
       opcion('', 'Sin categoría', d.categoria ?? ''), CATEGORIAS.map((c) => opcion(c.id, c.etiqueta, d.categoria)), opcion('mixta', 'Mixta (por pasajero)', d.categoria))),
     campo('Hora ingreso', 'horaIngreso', h('input', { type: 'time', value: d.horaIngreso ?? '', placeholder: est?.ingresoDesde || '', onchange: set('horaIngreso') })),
     campo('Hora egreso', 'horaEgreso', h('input', { type: 'time', value: d.horaEgreso ?? '', placeholder: est?.egreso || '', onchange: set('horaEgreso') })),
-    esCab
-      ? campo('Cabañas', 'cabanas', h('input', { type: 'number', min: 1, inputmode: 'numeric', value: d.cantidadCabanas ?? '', oninput: set('cantidadCabanas', num) }))
-      : campo('Habitación', 'habitacion', h('input', { value: d.habitacion ?? '', oninput: set('habitacion') })),
-    campo('Tipo de alojamiento', 'alojamiento', h('select', { onchange: set('alojamiento') }, opcion('', '—', d.alojamiento ?? ''), ['Individual', 'Matrimonial', 'Doble', 'Triple', 'Cuádruple'].map((t) => opcion(t, t, d.alojamiento)))),
+    esCab ? campo('Bungalows', 'cabanas', h('input', { type: 'number', min: 1, inputmode: 'numeric', value: d.cantidadCabanas ?? '', oninput: set('cantidadCabanas', num) })) : null,
+    esCab ? campo('N.º de bungalow', 'habitacion', h('input', { value: d.habitacion ?? '', oninput: set('habitacion') })) : null,
     campo('Adultos declarados', 'adultos', h('input', { type: 'number', min: 0, inputmode: 'numeric', value: d.adultosDeclarados ?? '', oninput: (e) => {
       const n = num(e.target.value);
       d.adultosDeclarados = n;
@@ -871,7 +869,7 @@ function vistaAjustes(app) {
   app.append(h('section', { class: 'tarjeta plana' },
     h('div', { style: 'padding:var(--esp) var(--esp) 0' }, h('h2', {}, 'Establecimientos')),
     h('ul', { class: 'lista' }, c.establecimientos.map((e) => h('li', {},
-      h('div', { class: 'fila' }, h('div', { class: 'crece' }, h('div', { class: 'titulo' }, e.nombre), h('div', { class: 'sub' }, [e.direccion, e.telefono, e.tipoTarifa === 'cabana' ? 'Tarifa por cabaña' : 'Tarifa por persona'].filter(Boolean).join(' · '))),
+      h('div', { class: 'fila' }, h('div', { class: 'crece' }, h('div', { class: 'titulo' }, e.nombre), h('div', { class: 'sub' }, [e.direccion, e.telefono, e.tipoTarifa === 'cabana' ? 'Tarifa por bungalow' : 'Tarifa por persona'].filter(Boolean).join(' · '))),
         h('button', { class: 'chico', onclick: () => editorEstablecimiento(e) }, 'Editar'))))),
     h('div', { style: 'padding:0 var(--esp) var(--esp)' }, h('button', { class: 'chico', onclick: () => editorEstablecimiento(null) }, '+ Agregar establecimiento'))));
 
@@ -885,11 +883,11 @@ function vistaAjustes(app) {
     h('h2', {}, 'Tarifario (ARS)'),
     h('p', { class: 'sub' }, `Vigente desde ${formatoDDMMAAAA(c.tarifario.vigenteDesde)}. Las reservas guardadas conservan su importe original.`),
     h('table', { class: 'tarifas' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Categoría'), h('th', {}, 'Hotel (persona/noche)'), h('th', {}, 'Cabaña (unidad/noche)'))),
+      h('thead', {}, h('tr', {}, h('th', {}, 'Categoría'), h('th', {}, 'Hotel (persona/noche)'), h('th', {}, 'Bungalow (unidad/noche)'))),
       h('tbody', {}, CATEGORIAS.map((cat) => h('tr', {}, h('td', {}, cat.etiqueta), h('td', {}, celda('hotel', cat.id)), h('td', {}, celda('cabana', cat.id)))))),
     h('h3', {}, 'Bonificaciones por edad (hoteles)'),
     ['uatre', 'cgt', 'particular'].map((cat) => h('div', { style: 'margin-bottom:8px' }, h('div', { class: 'sub' }, etiquetaCategoria(cat)), reglas(cat))),
-    h('p', { class: 'nota' }, 'Se aplica la primera regla cuya edad máxima alcance la edad del pasajero. Cortesía: 100% siempre. Cabañas: sin descuentos por edad.'),
+    h('p', { class: 'nota' }, 'Se aplica la primera regla cuya edad máxima alcance la edad del pasajero. Cortesía: 100% siempre. Bungalows: sin descuentos por edad.'),
     h('button', { class: 'primario', style: 'margin-top:10px', onclick: async () => {
       t.id = 'tarifario-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       t.vigenteDesde = new Date().toISOString().slice(0, 10);
@@ -955,7 +953,7 @@ function editorEstablecimiento(orig) {
       campo('Ingreso desde', 'ingresoDesde', h('input', { type: 'time', value: e.ingresoDesde || '', onchange: (ev) => { e.ingresoDesde = ev.target.value; } })),
       campo('Ingreso hasta (opcional)', 'ingresoHasta', h('input', { type: 'time', value: e.ingresoHasta || '', onchange: (ev) => { e.ingresoHasta = ev.target.value; } })),
       campo('Egreso', 'egreso', h('input', { type: 'time', value: e.egreso || '', onchange: (ev) => { e.egreso = ev.target.value; } })),
-      campo('Cálculo tarifario', 'tipoTarifa', h('select', { onchange: (ev) => { e.tipoTarifa = ev.target.value; } }, opcion('hotel', 'Por persona y por noche', e.tipoTarifa), opcion('cabana', 'Por unidad (cabaña) y por noche', e.tipoTarifa))),
+      campo('Cálculo tarifario', 'tipoTarifa', h('select', { onchange: (ev) => { e.tipoTarifa = ev.target.value; } }, opcion('hotel', 'Por persona y por noche', e.tipoTarifa), opcion('cabana', 'Por unidad (bungalow) y por noche', e.tipoTarifa))),
       campo('Cantidad de unidades', 'unidades', h('input', { type: 'number', min: 0, value: e.unidades ?? '', oninput: (ev) => { e.unidades = ev.target.value ? Number(ev.target.value) : null; } })),
       campo('Capacidad por unidad', 'capacidadUnidad', h('input', { type: 'number', min: 0, value: e.capacidadUnidad ?? '', oninput: (ev) => { e.capacidadUnidad = ev.target.value ? Number(ev.target.value) : null; } })),
       campo('Mascotas', 'admiteMascotas', h('select', { onchange: (ev) => { e.admiteMascotas = ev.target.value === '' ? null : ev.target.value === 'si'; } }, opcion('', 'No especificado', e.admiteMascotas == null ? '' : 'x'), opcion('si', 'Admite', e.admiteMascotas === true ? 'si' : ''), opcion('no', 'No admite', e.admiteMascotas === false ? 'no' : ''))),

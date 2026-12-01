@@ -170,3 +170,13 @@ test('Reservas separadas de la misma estadía se unen en un solo mensaje', () =>
   rs[1].egreso = '2027-01-09';
   assert.equal(mensajeAgrupado(rs.map((datos) => ({ datos })), cfg, cfg.plantillas[0]).unificado, false);
 });
+
+test('Alojamiento solo para bungalows del 22 de Agosto', () => {
+  const h = uno('hotel 8\nreserva 5\nAna Paz\nhab 12 matrimonial\nentra 4/12/26 sale 8/12/26 cortesia');
+  for (const p of cfg.plantillas) assert.ok(!/Alojamiento|matrimonial|Hab\. 12/i.test(mensaje(h, cfg, p)), p.id);
+  const c = uno('bungalows\nreserva 9\nAna Paz\n2 bungalows uatre\nentra 4/1/27 sale 6/1/27');
+  assert.equal(c.establecimientoId, 'complejo22');
+  assert.equal(c.cantidadCabanas, 2);
+  assert.ok(mensaje(c, cfg, cfg.plantillas[1]).includes('🏡 Alojamiento: 2 bungalows'));
+  assert.equal(evaluar(c, cfg, cfg.tarifario, hoy).calc.importe, 2 * 45000 * 2);
+});

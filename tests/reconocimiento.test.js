@@ -236,3 +236,12 @@ test('Rótulos como "Números" o "Pasajeros:" no se toman como nombres', () => {
   const r = uno('hotel 8\nNúmeros\nÁvila Karina Haydee\nPérez Ana\nTitulares:\nentra 4/12/26 sale 8/12/26');
   assert.deepEqual(r.pasajeros.map((p) => p.nombre), ['Ávila Karina Haydee', 'Pérez Ana']);
 });
+
+test('Dirección, localidad y rótulos con cantidad no quedan como texto no interpretado', () => {
+  const r = uno('hotel 8 de octubre\n-Calle 83 n 601- Necochea\nreservas 1960 y 1961\nKarina Haydee Ávila 30621691\nPasajeras: 2\n4 noches\nentra 4/12/26 sale 8/12/26\ncortesia');
+  assert.deepEqual(r.noInterpretado, []);
+  assert.equal(r.totalDeclarado, 2);
+  assert.ok(!r.avisos.some((a) => /noches/.test(a.msg)));
+  const r2 = uno('hotel 8\n3 noches\nentra 4/12/26 sale 8/12/26');
+  assert.ok(r2.avisos.some((a) => /3 noches pero las fechas dan 4/.test(a.msg)));
+});

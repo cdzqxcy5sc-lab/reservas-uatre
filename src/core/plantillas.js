@@ -123,16 +123,13 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.hora_ingreso = r.ingreso ? (r.horaIngreso ? rangoHora(r.horaIngreso, null, o.formatoHora) : rangoHora(est?.ingresoDesde, est?.ingresoHasta, o.formatoHora)) : '';
   v.hora_egreso = r.egreso ? rangoHora(r.horaEgreso || est?.egreso, null, o.formatoHora) : '';
   v.noches = calc?.noches ? `${calc.noches} noche${calc.noches > 1 ? 's' : ''}` : '';
-  let aloj = '';
-  if (o.mostrarAlojamiento) {
-    if (est?.tipoTarifa === 'cabana') aloj = r.alojamiento ? `Cabaña ${r.alojamiento.toLowerCase()}` : '';
-    else if (r.alojamiento) aloj = `Habitación ${r.alojamiento.toLowerCase()}`;
-    if (r.cantidadHabitaciones && est?.tipoTarifa !== 'cabana') aloj = `${r.cantidadHabitaciones} habitaci${r.cantidadHabitaciones > 1 ? 'ones' : 'ón'}${r.alojamiento ? ' ' + r.alojamiento.toLowerCase() + (r.cantidadHabitaciones > 1 ? 's' : '') : ''}`;
-  }
-  v.alojamiento = aloj;
-  v.habitacion = o.mostrarAlojamiento ? r.habitacion || '' : '';
-  v.cantidad_cabanas = o.mostrarAlojamiento && est?.tipoTarifa === 'cabana' && r.cantidadCabanas ? `${r.cantidadCabanas} cabaña${r.cantidadCabanas > 1 ? 's' : ''}` : '';
-  v.detalle_alojamiento = [v.alojamiento, v.habitacion && `Hab. ${v.habitacion}`, v.cantidad_cabanas].filter(Boolean).join(' · ');
+  // El alojamiento solo se informa en establecimientos por unidad (bungalows del 22 de Agosto).
+  const porUnidad = est?.tipoTarifa === 'cabana';
+  const nU = r.cantidadCabanas;
+  v.cantidad_cabanas = o.mostrarAlojamiento && porUnidad && nU ? `${nU} bungalow${nU > 1 ? 's' : ''}` : '';
+  v.alojamiento = o.mostrarAlojamiento && porUnidad ? v.cantidad_cabanas || 'Bungalow' : '';
+  v.habitacion = o.mostrarAlojamiento && porUnidad ? r.habitacion || '' : '';
+  v.detalle_alojamiento = [v.alojamiento, v.habitacion && `N.º ${v.habitacion}`].filter(Boolean).join(' · ');
   v.categoria = r.categoria && r.categoria !== 'mixta' ? etiquetaCategoria(r.categoria) : '';
   v.modalidad = r.categoria === 'cortesia' ? 'Cortesía, sin cargo' : v.categoria;
   const importeOk = calc && (calc.estado === 'ok' || calc.estado === 'manual');
@@ -238,7 +235,7 @@ export function generarMensaje(plantilla, vars, opc = {}) {
 const b = (id, nombre, texto) => ({ id, nombre, texto, visible: true });
 
 // Subir este número cuando cambian las plantillas originales: se actualizan solas al abrir la app.
-export const VERSION_PLANTILLAS = 11;
+export const VERSION_PLANTILLAS = 12;
 
 // Estilos sobrios: pocas negritas, sin listas ni citas, emojis mínimos.
 export const PLANTILLAS_BASE = [

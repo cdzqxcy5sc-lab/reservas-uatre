@@ -25,7 +25,7 @@ const CAT_RX = [
 ];
 
 const STOP = new Set(('dni d.n.i documento doc entra entran entrada ingreso ingresa ingresan ingresar llega llegan llegada ' +
-  'sale salen salida egreso egresa egresan partida check checkin checkout in out arribo retiro hotel complejo camping cabana cabanas ' +
+  'sale salen salida egreso egresa egresan partida check checkin checkout in out arribo retiro hotel complejo camping cabana cabanas bungalow bungalows ' +
   'del al desde hasta el la los las de y e con para por x adulto adultos mayor mayores menor menores nino ninos nina ninas ' +
   'chico chicos chica chicas bebe bebes hijo hijos hija hijas ano anos anios meses mes noche noches reserva reservas res nr nro numero ' +
   'n hab habs habitacion habitaciones edad tel telefono cel celular whatsapp wsp wpp cortesia sin cargo uatre cgt particular particulares ' +
@@ -82,7 +82,7 @@ export function indiceEstablecimientos(establecimientos) {
     for (const al of lista) {
       const n = norm(al);
       if (!n) continue;
-      const debil = ['cabanas', 'cabana', 'mb'].includes(n);
+      const debil = ['cabanas', 'cabana', 'bungalows', 'bungalow', 'mb'].includes(n);
       const tipoFecha = /^\d{1,2} (de )?[a-z]+$/.test(n) && Object.keys(MESES).includes(n.split(' ').pop());
       items.push({ id: e.id, alias: al, rx: aliasRegex(al), largo: n.length, debil, tipoFecha });
     }
@@ -108,7 +108,7 @@ function buscarEstablecimientos(w, o, indice) {
         if (/(entrada|ingreso|llegada|llega|entra|salida|egreso|sale|del|al|el|desde|hasta|\d)\s*$/.test(antes) || /^\s*(de\s+|del\s+)?\d{2,4}\b/.test(despues) || /^\s*(al|a)\s+\d/.test(despues)) continue;
         if (!/(hotel|complejo|camping)\s*$/.test(antes)) confianza = 'media';
       }
-      if (/^cabanas?$/.test(norm(m[0])) && /(\d|un|una|uno|dos|tres|cuatro|cinco)\s*$/.test(antes)) continue;
+      if (/^(cabanas?|bungalows?)$/.test(norm(m[0])) && /(\d|un|una|uno|dos|tres|cuatro|cinco)\s*$/.test(antes)) continue;
       if (norm(m[0]) === 'mb' && o.slice(ini, fin) !== 'MB') continue;
       hallados.push({ id: it.id, ini, fin, texto: o.slice(ini, fin), confianza });
       ww = enmascarar(ww, ini, fin);
@@ -231,14 +231,34 @@ function analizarLinea(o, indice) {
     return ' '.repeat(m.length);
   });
 
+  // 6b) Rótulos con cantidad: "Pasajeras: 2", "Adultos: 3", "Noches: 4"
+  w = w.replace(/\b(pasajer[oa]s?|personas?|huespedes|pax|adultos?|menores|ninos?|cabanas?|habitaciones|noches?)\s*[:=]\s*(\d{1,2})\b/g, (m, tipo, n) => {
+    const cant = +n;
+    if (/^noche/.test(tipo)) out.nochesDeclaradas = cant;
+    else if (/^adult/.test(tipo)) out.conteos.push({ tipo: 'adultos', cant });
+    else if (/^(menor|nin)/.test(tipo)) out.conteos.push({ tipo: 'menores', cant });
+    else if (/^caban/.test(tipo)) out.conteos.push({ tipo: 'cabanas', cant });
+    else if (/^habit/.test(tipo)) out.conteos.push({ tipo: 'habitaciones', cant });
+    else out.conteos.push({ tipo: 'total', cant });
+    return ' '.repeat(m.length);
+  });
+  // "4 noches": se toma como dato a verificar contra las fechas
+  w = w.replace(/\b(\d{1,2})\s+noches?\b/g, (m, n) => {
+    out.nochesDeclaradas = +n;
+    return ' '.repeat(m.length);
+  });
+  // Direcciones y localidad (la del establecimiento sale de su ficha): se ignoran sin aviso
+  w = w.replace(/\b(calle|av(?:enida)?\.?|avda\.?|ruta|km|parque)\s+[\p{L}\d ]{0,30}?\d+[a-z]?(?:\s*(?:n\.?\s?[°º]?|nro\.?|numero|#|y|e)\s*\d+)?/gu, (m) => ' '.repeat(m.length));
+  w = w.replace(/\b(necochea|quequen|buenos aires|bs\.?\s?as\.?|argentina)\b/g, (m) => ' '.repeat(m.length));
+
   // 7) Conteos (antes que DNI y edades)
-  const rxCont = new RegExp(`\\b(${NUMS_RX})\\s+(adultos?|mayores|menor(?:es)?|ninos?|ninas?|chic[oa]s?|bebes?|hij[oa]s?|pasajeros?|personas?|pax|huespedes|cabanas?|habitacion(?:es)?|habs?)\\b\\.?`, 'g');
+  const rxCont = new RegExp(`\\b(${NUMS_RX})\\s+(adultos?|mayores|menor(?:es)?|ninos?|ninas?|chic[oa]s?|bebes?|hij[oa]s?|pasajeros?|personas?|pax|huespedes|cabanas?|bungalows?|habitacion(?:es)?|habs?)\\b\\.?`, 'g');
   w = w.replace(rxCont, (m, n, tipo) => {
     const cant = aNumero(n);
     let t = 'total';
     if (/^(adulto|mayores)/.test(tipo)) t = 'adultos';
     else if (/^(menor|nin|chic|bebe|hij)/.test(tipo)) t = 'menores';
-    else if (/^caban/.test(tipo)) t = 'cabanas';
+    else if (/^(caban|bungal)/.test(tipo)) t = 'cabanas';
     else if (/^hab/.test(tipo)) t = 'habitaciones';
     out.conteos.push({ tipo: t, cant });
     return ' '.repeat(m.length);
@@ -249,7 +269,7 @@ function analizarLinea(o, indice) {
     out.habitacion = n.toUpperCase();
     return ' '.repeat(m.length);
   });
-  w = w.replace(/\bcabanas?\b\s*(?:n\.?\s?[°º]\.?|nro\.?|#|numero)\s*(\d{1,3})\b/g, (m, n) => {
+  w = w.replace(/\b(?:cabanas?|bungalows?)\b\s*(?:n\.?\s?[°º]\.?|nro\.?|#|numero)\s*(\d{1,3})\b/g, (m, n) => {
     out.habitacion = n;
     return ' '.repeat(m.length);
   });
@@ -427,6 +447,7 @@ function interpretarSegmento(lineas, indice, hoy) {
       if (r.numero && r.numero !== lista) av('contradiccion', 'numero', `Hay más de un número de reserva (${r.numero} y ${lista}).`);
       else { r.numero = lista; r.numeroConfianza = 'alta'; }
     }
+    if (L.nochesDeclaradas) r.nochesDeclaradas = L.nochesDeclaradas;
     if (L.estado) r.estado = L.estado;
     if (L.alojamiento) r.alojamiento = L.alojamiento;
     if (L.habitacion) r.habitacion = L.habitacion;
@@ -572,6 +593,10 @@ function interpretarSegmento(lineas, indice, hoy) {
   if (r.egresoAnioInferido && r.egreso && !r.ingresoAnioInferido) av('info', 'egreso', 'El año de egreso se dedujo a partir del ingreso.');
   else if (r.egresoAnioInferido && r.egreso) av('ambiguo', 'egreso', 'El año de egreso no estaba indicado: se sugirió uno. Confirmalo.');
 
+  if (r.nochesDeclaradas && r.ingreso && r.egreso) {
+    const n = Math.round((Date.UTC(...r.egreso.split('-').map((x, i) => (i === 1 ? x - 1 : +x))) - Date.UTC(...r.ingreso.split('-').map((x, i) => (i === 1 ? x - 1 : +x)))) / 86400000);
+    if (n !== r.nochesDeclaradas) av('contradiccion', 'egreso', `El texto dice ${r.nochesDeclaradas} noches pero las fechas dan ${n}.`);
+  }
   // Categoría de la reserva
   const todas = new Set([...catsReserva, ...r.grupos.map((g) => g.categoria).filter(Boolean), ...r.pasajeros.map((p) => p.categoria).filter(Boolean)]);
   r.categoriasDetectadas = [...todas];

@@ -110,3 +110,7 @@ Pantalla principal: entrada → mensaje (con línea de resumen y faltantes) → 
 ## 13. Estilos v1.1.0
 
 Usan formatos nativos de WhatsApp: *negrita*, _cursiva_, > cita (bloque de fechas en Ejecutivo), - lista (pasajeros), `código` (número de reserva en Institucional). En versiones muy viejas de WhatsApp la cita, la lista y el código pueden verse con los símbolos sin formato.
+
+## 14. Alojamiento (v1.1.6)
+
+Los hoteles no informan tipo ni número de habitación en el mensaje. Solo el Complejo 22 de Agosto informa alojamiento, como "bungalow(s)" (cantidad y número opcional). El texto reconoce "bungalow/bungalows" igual que "cabaña/cabañas".

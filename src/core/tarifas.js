@@ -95,21 +95,21 @@ export function calcular(r, est, tarifario) {
   } else if (est?.tipoTarifa === 'cabana') {
     const cat = r.categoria;
     if (!cat) res.faltantes.push('categoría');
-    else if (cat === 'mixta') res.faltantes.push('categoría única (las cabañas se cobran por unidad)');
+    else if (cat === 'mixta') res.faltantes.push('categoría única (los bungalows se cobran por unidad)');
     let cab = r.cantidadCabanas;
     if (!cab) {
       cab = 1;
       provisorio = true;
-      res.avisos.push('Cantidad de cabañas no indicada: se consideró 1.');
+      res.avisos.push('Cantidad de bungalows no indicada: se consideró 1.');
     }
     const tarifa = cat && cat !== 'mixta' ? tarifario.cabana?.[cat] : null;
-    if (cat && cat !== 'mixta' && tarifa == null) res.faltantes.push(`tarifa de cabaña para ${etiquetaCategoria(cat)}`);
+    if (cat && cat !== 'mixta' && tarifa == null) res.faltantes.push(`tarifa de bungalow para ${etiquetaCategoria(cat)}`);
     if (tarifa != null) {
       diario = cab * tarifa;
-      res.detalle.push({ texto: `${cab} cabaña${cab > 1 ? 's' : ''} × ${formatearMoneda(tarifa)} (${etiquetaCategoria(cat)})`, monto: diario });
+      res.detalle.push({ texto: `${cab} bungalow${cab > 1 ? 's' : ''} × ${formatearMoneda(tarifa)} (${etiquetaCategoria(cat)})`, monto: diario });
     }
     const cap = est.capacidadUnidad;
-    if (cap && pers.total > cab * cap) res.avisos.push(`Capacidad superada: ${pers.total} personas para ${cab} cabaña${cab > 1 ? 's' : ''} (máx. ${cap} por cabaña).`);
+    if (cap && pers.total > cab * cap) res.avisos.push(`Capacidad superada: ${pers.total} personas para ${cab} bungalow${cab > 1 ? 's' : ''} (máx. ${cap} por bungalow).`);
   } else if (est) {
     if (!pers.total) res.faltantes.push('pasajeros');
     const grupos = new Map();

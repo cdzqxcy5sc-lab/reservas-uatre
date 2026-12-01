@@ -50,7 +50,7 @@ export const ESTABLECIMIENTOS_BASE = [
   {
     id: 'complejo22',
     nombre: 'Complejo Turístico Recreativo 22 de Agosto',
-    alias: ['Camping', 'Camping 22', 'Complejo 22', '22 de Agosto', 'Cabañas', 'Complejo 22 de Agosto'],
+    alias: ['Camping', 'Camping 22', 'Complejo 22', '22 de Agosto', 'Cabañas', 'Bungalows', 'Bungalow', 'Complejo 22 de Agosto'],
     direccion: 'Parque Miguel Lillo, km 5',
     referencia: '',
     localidad: 'Necochea',
@@ -128,6 +128,9 @@ export function migrarConfig(cfg) {
   out.tarifario.bonificaciones = { ...base.tarifario.bonificaciones, ...(cfg.tarifario?.bonificaciones || {}) };
   if (!Array.isArray(out.establecimientos) || !out.establecimientos.length) out.establecimientos = base.establecimientos;
   out.establecimientos = out.establecimientos.map((e) => ({ ...establecimientoVacio(), ...e }));
+  // v1.1.6: el 22 de Agosto también se reconoce por "bungalow(s)"
+  const c22 = out.establecimientos.find((e) => e.id === 'complejo22');
+  if (c22) for (const a of ['Bungalows', 'Bungalow']) if (!(c22.alias || []).includes(a)) c22.alias = [...(c22.alias || []), a];
   if (!Array.isArray(out.plantillas) || !out.plantillas.length) out.plantillas = base.plantillas;
   // Actualiza las plantillas originales cuando cambia su versión (las personalizadas no se tocan)
   if ((cfg.versionPlantillas || 1) < VERSION_PLANTILLAS) {

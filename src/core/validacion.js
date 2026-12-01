@@ -29,7 +29,7 @@ export function validar(r, est, calc, hoy = new Date()) {
   if (r.mascotas && est?.admiteMascotas === false) add('contradiccion', 'mascotas', `${est.nombre} no admite mascotas.`);
   if (r.estado === 'cancelada') add('info', 'estado', 'La reserva está marcada como cancelada.');
   if (r.estado === 'pendiente') add('info', 'estado', 'La reserva está marcada como pendiente.');
-  if (est?.tipoTarifa === 'cabana' && est.unidades && r.cantidadCabanas > est.unidades) add('contradiccion', 'cabanas', `El complejo tiene ${est.unidades} cabañas.`);
+  if (est?.tipoTarifa === 'cabana' && est.unidades && r.cantidadCabanas > est.unidades) add('contradiccion', 'cabanas', `El complejo tiene ${est.unidades} bungalows.`);
   if (calc) {
     for (const a of calc.avisos) add(a.startsWith('Capacidad superada') ? 'contradiccion' : 'ambiguo', 'importe', a);
     if (calc.estado === 'incompleto' && calc.faltantes.length) add('info', 'importe', `Importe no calculado: falta ${calc.faltantes.join(', ')}.`);
