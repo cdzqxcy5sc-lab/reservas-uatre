@@ -21,7 +21,7 @@ export const SEPARADORES = {
 export const VARIABLES = {
   Reserva: ['reserva', 'titulo_reserva', 'estado_reserva', 'frase_estado', 'observaciones', 'encabezado'],
   Establecimiento: ['establecimiento', 'emoji_establecimiento', 'direccion_establecimiento', 'referencia', 'localidad', 'provincia', 'telefono_establecimiento', 'ubicacion_maps', 'condiciones'],
-  Pasajeros: ['titular', 'nombre', 'apellido', 'dni', 'pasajeros', 'pasajeros_linea', 'acompanantes', 'resumen_pasajeros', 'cantidad_pasajeros', 'cantidad_adultos', 'cantidad_menores'],
+  Pasajeros: ['titular', 'nombre', 'apellido', 'dni', 'pasajeros', 'pasajeros_lista', 'pasajeros_linea', 'acompanantes', 'acompanantes_lista', 'acompanantes_bloque', 'resumen_pasajeros', 'cantidad_pasajeros', 'cantidad_adultos', 'cantidad_menores'],
   Estadía: ['ingreso', 'egreso', 'dia_ingreso', 'dia_egreso', 'hora_ingreso', 'hora_egreso', 'noches', 'alojamiento', 'detalle_alojamiento', 'habitacion', 'cantidad_cabanas'],
   Tarifas: ['categoria', 'modalidad', 'tarifa_diaria', 'importe_total', 'bonificacion'],
   Formato: ['separador', 'saludo', 'despedida'],
@@ -64,7 +64,7 @@ function listaY(arr) {
 function lineaPasajero(p, mostrarDni) {
   let s = p.nombre;
   if (p.edad != null && p.edad < 18) s += p.edad === 0 ? ' (menos de 1 año)' : ` (${p.edad} año${p.edad === 1 ? '' : 's'})`;
-  if (mostrarDni && p.dni) s += ` — DNI ${formatearDni(p.dni)}`;
+  if (mostrarDni && p.dni) s += `, DNI ${formatearDni(p.dni)}`;
   return s;
 }
 
@@ -101,6 +101,10 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.pasajeros = ordenados.map((p) => lineaPasajero(p, o.mostrarDni)).join('\n');
   v.pasajeros_linea = listaY(ordenados.map((p) => p.nombre));
   v.acompanantes = ordenados.slice(1).map((p) => lineaPasajero(p, o.mostrarDni)).join('\n');
+  v.pasajeros_lista = ordenados.map((p) => '- ' + lineaPasajero(p, o.mostrarDni)).join('\n');
+  const acomp = ordenados.slice(1).map((p) => lineaPasajero(p, o.mostrarDni));
+  v.acompanantes_bloque = acomp.length === 1 ? `Acompañante: ${acomp[0]}` : acomp.length ? `Acompañantes:\n${acomp.join('\n')}` : '';
+  v.acompanantes_lista = ordenados.slice(1).map((p) => '- ' + lineaPasajero(p, o.mostrarDni)).join('\n');
   const total = pers.total;
   if (total > pasNombre.length || (pers.menores > 0 && total > 1)) {
     const det = [];
@@ -130,7 +134,7 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.cantidad_cabanas = o.mostrarAlojamiento && est?.tipoTarifa === 'cabana' && r.cantidadCabanas ? `${r.cantidadCabanas} cabaña${r.cantidadCabanas > 1 ? 's' : ''}` : '';
   v.detalle_alojamiento = [v.alojamiento, v.habitacion && `Hab. ${v.habitacion}`, v.cantidad_cabanas].filter(Boolean).join(' · ');
   v.categoria = r.categoria && r.categoria !== 'mixta' ? etiquetaCategoria(r.categoria) : '';
-  v.modalidad = r.categoria === 'cortesia' ? 'Cortesía — Sin cargo' : v.categoria;
+  v.modalidad = r.categoria === 'cortesia' ? 'Cortesía, sin cargo' : v.categoria;
   const importeOk = calc && (calc.estado === 'ok' || calc.estado === 'manual');
   v.tarifa_diaria = o.mostrarImportes && importeOk && calc.diario != null && calc.estado !== 'manual' ? formatearMoneda(calc.diario) : '';
   v.importe_total = o.mostrarImportes && importeOk && calc.importe != null ? formatearMoneda(calc.importe) : '';
@@ -140,7 +144,7 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.separador = SEPARADORES[pl.separador ?? 'fino'] ?? '';
   const enc = pl.encabezado || { texto: 'RESERVA', estilo: 'normal' };
   let encTxt = enc.texto || 'RESERVA';
-  if (nums.length > 1) encTxt = encTxt.replace(/^(reserva)$/i, (x) => x + (x === x.toUpperCase() ? 'S' : 's'));
+  if (nums.length > 1) encTxt = encTxt.replace(/reserva$/i, (x) => x + (x === x.toUpperCase() ? 'S' : 's')).replace(/^su\b/i, (x) => (x === 'SU' ? 'SUS' : x + 's'));
   const mayus = encTxt === encTxt.toUpperCase();
   const fmtEst = (x) => (mayus ? x.toUpperCase() : x.toLowerCase());
   if (enc.mostrarEstado !== false && r.estado && r.estado !== 'confirmada') encTxt += ' ' + fmtEst(ESTADOS[r.estado]);
@@ -184,7 +188,7 @@ export function renderTexto(txt, v) {
     }
     let s = sustituir(l.replace(/[\u0000\u0001]/g, ''), v);
     if (l.trim()) {
-      s = s.replace(/^\s*[·—–|]\s+/, '').replace(/([:(])\s*[·—–|]\s+/g, '$1 ').replace(/\s+[·—–|]\s*$/, '');
+      s = s.replace(/^\s*[·—–|,]\s+/, '').replace(/([:(])\s*[·—–|]\s+/g, '$1 ').replace(/\s+[·—–|]\s*$/, '');
       if (!/[\p{L}\p{N}]/u.test(s) && !RX_SEP.test(s.trim())) continue;
     }
     lineas.push(s);
@@ -234,50 +238,48 @@ export function generarMensaje(plantilla, vars, opc = {}) {
 const b = (id, nombre, texto) => ({ id, nombre, texto, visible: true });
 
 // Subir este número cuando cambian las plantillas originales: se actualizan solas al abrir la app.
-export const VERSION_PLANTILLAS = 4;
+export const VERSION_PLANTILLAS = 11;
 
+// Estilos sobrios: pocas negritas, sin listas ni citas, emojis mínimos.
 export const PLANTILLAS_BASE = [
   {
     id: 'p01-ejecutivo', nombre: 'Ejecutivo', base: true,
-    descripcion: 'Directo y compacto. Encabezado destacado y etiquetas en negrita.',
+    descripcion: 'Limpio y directo, sin emojis.',
     encabezado: { texto: 'RESERVA', estilo: 'negrita-sans', mostrarNumero: true, mostrarEstado: true },
     separador: 'ninguno', espaciado: 'normal', saludo: '', despedida: '',
     bloques: [
-      b('enc', 'Encabezado', '{{encabezado}}'),
-      b('est', 'Establecimiento', '*{{establecimiento}}*\n{{direccion_establecimiento}}[[ — {{localidad}}]]'),
+      b('enc', 'Encabezado', '{{encabezado}}\n*{{establecimiento}}*[[, {{localidad}}]]'),
       b('pas', 'Pasajeros', '{{pasajeros}}\n[[{{resumen_pasajeros}}]]'),
-      b('fec', 'Estadía', '*Ingreso:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Egreso:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]\n[[*Modalidad:* {{modalidad}}]]\n[[*Alojamiento:* {{detalle_alojamiento}}]]'),
-      b('imp', 'Importe', '[[*Importe total:* {{importe_total}}]]'),
+      b('fec', 'Estadía', 'Ingreso: {{ingreso}}[[, {{hora_ingreso}}]]\nEgreso: {{egreso}}[[, {{hora_egreso}}]]\n[[{{noches}}]][[ · {{modalidad}}]]\n[[{{detalle_alojamiento}}]]\n[[Importe total: *{{importe_total}}*]]'),
       b('obs', 'Observaciones', '[[_{{observaciones}}_]]'),
-      b('con', 'Contacto', 'Contacto: {{telefono_establecimiento}}'),
+      b('con', 'Dirección y contacto', '[[{{direccion_establecimiento}}]][[ · {{telefono_establecimiento}}]]'),
     ],
   },
   {
     id: 'p02-institucional', nombre: 'Institucional UATRE', base: true,
-    descripcion: 'Marca UATRE, bloques separados y tono formal.',
-    encabezado: { texto: 'RESERVA', estilo: 'negrita-serif', mostrarNumero: false, mostrarEstado: true },
+    descripcion: 'Formal, con marca UATRE y bloques separados.',
+    encabezado: { texto: 'RESERVA', estilo: 'normal', mostrarNumero: false, mostrarEstado: true },
     separador: 'fino', espaciado: 'compacto', saludo: '', despedida: '',
     bloques: [
-      b('enc', 'Encabezado', '🌾 *UATRE*\n{{encabezado}}\n{{separador}}'),
-      b('est', 'Establecimiento', '[[{{emoji_establecimiento}} ]]*{{establecimiento}}* - 🌾 UATRE\n{{direccion_establecimiento}}[[ — {{localidad}}]]\n[[Tel.: {{telefono_establecimiento}}]]\n{{separador}}'),
-      b('res', 'Reserva y titular', '[[🔖 *{{titulo_reserva}}:* {{reserva}}]]\n[[*Titular:* {{titular}}]][[ — DNI {{dni}}]]\n[[*Acompañantes:*\n{{acompanantes}}]]\n[[*Pasajeros:* {{resumen_pasajeros}}]]\n[[*Condición:* {{modalidad}}]]\n[[*Estado:* {{estado_reserva}}]]\n{{separador}}'),
-      b('alo', 'Alojamiento y fechas', '🏡 *Alojamiento*[[: {{detalle_alojamiento}}]]\n*Check-in:* {{ingreso}}[[ — {{hora_ingreso}}]]\n*Check-out:* {{egreso}}[[ — {{hora_egreso}}]]\n[[*Estadía:* {{noches}}]]'),
-      b('imp', 'Importe', '{{separador}}\n[[Tarifa diaria: {{tarifa_diaria}}]]\n[[*Importe total: {{importe_total}}*]]'),
-      b('obs', 'Observaciones', '{{separador}}\n[[_Observaciones: {{observaciones}}_]]'),
+      b('enc', 'Encabezado', '🌾 *UATRE · {{encabezado}}*\n{{separador}}'),
+      b('est', 'Establecimiento', '[[{{emoji_establecimiento}} ]]*{{establecimiento}}*\n{{direccion_establecimiento}}[[, {{localidad}}]]\n[[Tel.: {{telefono_establecimiento}}]]\n{{separador}}'),
+      b('res', 'Reserva y titular', '[[🔖 {{titulo_reserva}}: *{{reserva}}*]]\n[[Titular: {{titular}}]][[, DNI {{dni}}]]\n[[{{acompanantes_bloque}}]]\n[[Pasajeros: {{resumen_pasajeros}}]]\n[[Condición: {{modalidad}}]]\n{{separador}}'),
+      b('alo', 'Estadía', '[[🏡 Alojamiento: {{detalle_alojamiento}}]]\nCheck-in: {{ingreso}}[[, {{hora_ingreso}}]]\nCheck-out: {{egreso}}[[, {{hora_egreso}}]]\n[[Estadía: {{noches}}]]'),
+      b('imp', 'Importe', '[[Importe total: *{{importe_total}}*]]'),
+      b('obs', 'Observaciones', '[[_Obs.: {{observaciones}}_]]'),
     ],
   },
   {
     id: 'p03-boutique', nombre: 'Boutique', base: true,
-    descripcion: 'Elegante, con cursivas y fechas destacadas.',
+    descripcion: 'Cálido y elegante, en cursiva.',
     encabezado: { texto: 'Reserva', estilo: 'negrita-cursiva', mostrarNumero: true, mostrarEstado: true },
-    separador: 'puntos', espaciado: 'normal', saludo: '', despedida: '_Será un placer recibirlos._',
+    separador: 'ninguno', espaciado: 'normal', saludo: '', despedida: '',
     bloques: [
-      b('enc', 'Encabezado', '{{encabezado}}\n_{{establecimiento}}_\n[[_{{direccion_establecimiento}}, {{localidad}}_]]\n{{separador}}'),
-      b('pas', 'Huéspedes', '[[*Huéspedes*\n{{pasajeros}}]]\n[[_{{resumen_pasajeros}}_]]'),
-      b('fec', 'Fechas', '*Llegada* · {{ingreso}}[[ · _{{hora_ingreso}}_]]\n*Partida* · {{egreso}}[[ · _{{hora_egreso}}_]]\n[[_{{noches}}_]][[ · _{{modalidad}}_]]\n[[_{{detalle_alojamiento}}_]]'),
-      b('imp', 'Importe', '[[_Importe total:_ *{{importe_total}}*]]'),
+      b('enc', 'Encabezado', '{{encabezado}}\n_{{establecimiento}}[[, {{localidad}}]]_'),
+      b('pas', 'Huéspedes', '[[{{pasajeros_linea}}]]'),
+      b('fec', 'Fechas', '[[Llegada: {{dia_ingreso}} {{ingreso}}]][[, {{hora_ingreso}}]]\n[[Partida: {{dia_egreso}} {{egreso}}]][[, {{hora_egreso}}]]\n[[{{noches}}]][[ · {{modalidad}}]]\n[[{{detalle_alojamiento}}]]\n[[Importe total: {{importe_total}}]]'),
       b('obs', 'Observaciones', '[[_{{observaciones}}_]]'),
-      b('con', 'Contacto', '{{separador}}\n[[_Consultas: {{telefono_establecimiento}}_]]\n{{despedida}}'),
+      b('pie', 'Pie', '[[_{{direccion_establecimiento}} · {{telefono_establecimiento}}_]]\n{{despedida}}'),
     ],
   },
 ];

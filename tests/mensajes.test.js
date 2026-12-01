@@ -15,8 +15,8 @@ const A = 'hotel 8 octubre\n1960\nAna Ejemplo\n30123456\nentra 4/12/26\nsale 8/1
 test('Ejemplo A — Ejecutivo produce el mensaje esperado', () => {
   const m = mensaje(uno(A), cfg, cfg.plantillas[0]);
   assert.equal(m, [
-    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '', '*Hotel 8 de Octubre*', 'Calle 83 N.º 601 — Necochea', '', 'Ana Ejemplo — DNI 30.123.456', '',
-    '*Ingreso:* 04/12/2026 — 14:00 hs', '*Egreso:* 08/12/2026 — 10:00 hs', '*Estadía:* 4 noches', '*Modalidad:* Cortesía — Sin cargo', '', 'Contacto: (02262) 491924',
+    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '*Hotel 8 de Octubre*, Necochea', '', 'Ana Ejemplo, DNI 30.123.456', '',
+    'Ingreso: 04/12/2026, 14:00 hs', 'Egreso: 08/12/2026, 10:00 hs', '4 noches · Cortesía, sin cargo', '', 'Calle 83 N.º 601 · (02262) 491924',
   ].join('\n'));
 });
 
@@ -149,8 +149,9 @@ test('Varios números de reserva en una línea → un mensaje con todos', () => 
   const r = uno('Hotel 8\nreservas 1960 y 1961\nAna Paz\nLuis Díaz\nentra 4/12/26 sale 8/12/26\ncortesia');
   assert.equal(r.numero, '1960 / 1961');
   const m = mensaje(r, cfg, cfg.plantillas[0]);
-  assert.ok(m.startsWith('𝗥𝗘𝗦𝗘𝗥𝗩𝗔𝗦 #𝟭𝟵𝟲𝟬 · #𝟭𝟵𝟲𝟭'), m);
-  assert.ok(mensaje(r, cfg, cfg.plantillas[1]).includes('🔖 *Números de reserva:* 1960 · 1961'));
+  assert.ok(m.includes('𝗥𝗘𝗦𝗘𝗥𝗩𝗔𝗦 #𝟭𝟵𝟲𝟬 · #𝟭𝟵𝟲𝟭'), m);
+  assert.ok(mensaje(r, cfg, cfg.plantillas[2]).includes('𝑹𝒆𝒔𝒆𝒓𝒗𝒂𝒔 #𝟏𝟗𝟔𝟎 · #𝟏𝟗𝟔𝟏'));
+  assert.ok(mensaje(r, cfg, cfg.plantillas[1]).includes('🔖 Números de reserva: *1960 · 1961*'));
   assert.equal(uno('reserva 2025, 2 adultos uatre').numero, '2025');
   assert.equal(uno('nr 10/11/12').numero !== undefined, true);
 });

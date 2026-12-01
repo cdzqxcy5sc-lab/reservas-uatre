@@ -10,7 +10,7 @@ import { formatearMoneda, formatearDni, uid, clonar } from './core/texto.js';
 import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from './core/respaldo.js';
 import * as db from './almacenamiento.js';
 
-export const VERSION_APP = '1.0.7';
+export const VERSION_APP = '1.1.4';
 
 // ---------- Estado ----------
 const S = {

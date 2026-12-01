@@ -68,7 +68,7 @@ Niveles de confianza: alias débiles ("Cabañas", "MB"), "8 de Octubre"/"22 de A
 7. **"Afiliado" sin más datos** = UATRE (según tabla de equivalencias de la especificación).
 8. **Monto sin aclaración** en el texto: se toma como tarifa diaria, con aviso.
 9. **Estilos**: desde v1.0.5 quedan tres (Ejecutivo, Institucional UATRE, Boutique). Las plantillas originales se actualizan solas al cambiar `VERSION_PLANTILLAS`; las personalizadas no se tocan.
-10. **Estilo Institucional UATRE**: marca "🌾 UATRE", emoji solo junto al nombre del establecimiento, "🔖 Número de reserva", "🏡 Alojamiento" con ingreso/egreso.
+10. **Estilo Institucional UATRE**: marca "🌾 UATRE" una sola vez arriba (desde v1.0.8 no se repite junto al establecimiento), emoji solo junto al nombre del establecimiento, "🔖 Número de reserva", "🏡 Alojamiento" con ingreso/egreso.
 11. **Duplicados**: mismo N.º + establecimiento, o mismo ingreso + algún DNI en común → aviso; nunca se sobrescribe.
 12. **Reprocesar el mismo texto** reutiliza el mismo registro (no crea duplicados); "Nueva reserva" inicia uno nuevo.
 13. **Teléfonos del pasajero** se detectan y descartan (no se guardan ni se usan).
@@ -106,3 +106,7 @@ Pantalla principal: entrada → mensaje (con línea de resumen y faltantes) → 
 
 - "reservas 1960 y 1961" (o "1960, 1961", "1960/1961") en una línea: una sola reserva con varios números; encabezado en plural.
 - Varias reservas en bloques separados: si comparten establecimiento, fechas, categoría y estado, la opción "Un solo mensaje con todas las reservas" (activada automáticamente) las une: pasajeros juntos, números juntos y datos comunes una sola vez. Si difieren, van una debajo de la otra en el mismo mensaje.
+
+## 13. Estilos v1.1.0
+
+Usan formatos nativos de WhatsApp: *negrita*, _cursiva_, > cita (bloque de fechas en Ejecutivo), - lista (pasajeros), `código` (número de reserva en Institucional). En versiones muy viejas de WhatsApp la cita, la lista y el código pueden verse con los símbolos sin formato.

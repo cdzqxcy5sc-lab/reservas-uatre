@@ -60,5 +60,5 @@ export function fusionarReservas(lista) {
 export function mensajeAgrupado(lista, cfg, plantilla, opcMensaje = cfg.mensajes) {
   const f = fusionarReservas(lista.map((x) => x.datos));
   if (f) return { texto: mensaje(f, cfg, plantilla, opcMensaje, lista[0].tarifario || cfg.tarifario), unificado: true };
-  return { texto: lista.map((x) => mensaje(x.datos, cfg, plantilla, opcMensaje, x.tarifario || cfg.tarifario)).join('\n\n— — — — — — — —\n\n'), unificado: false };
+  return { texto: lista.map((x) => mensaje(x.datos, cfg, plantilla, opcMensaje, x.tarifario || cfg.tarifario)).join('\n\n· · · · · · · ·\n\n'), unificado: false };
 }
