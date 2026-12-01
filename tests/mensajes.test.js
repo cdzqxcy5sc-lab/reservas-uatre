@@ -1,0 +1,133 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { configBase, migrarConfig } from '../src/core/config.js';
+import { interpretar } from '../src/core/reconocimiento.js';
+import { mensaje, evaluar } from '../src/core/motor.js';
+import { renderTexto, generarMensaje } from '../src/core/plantillas.js';
+import { estilizar } from '../src/core/unicode.js';
+import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from '../src/core/respaldo.js';
+
+const cfg = configBase();
+const hoy = new Date(2026, 11, 1);
+const uno = (t) => interpretar(t, cfg, { hoy }).reservas[0];
+const A = 'hotel 8 octubre\n1960\nAna Ejemplo\n30123456\nentra 4/12/26\nsale 8/12/26\ncortesia';
+
+test('Ejemplo A — Estilo 01 produce el mensaje esperado', () => {
+  const m = mensaje(uno(A), cfg, cfg.plantillas[0]);
+  assert.equal(m, [
+    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '', 'Hotel 8 de Octubre', 'Calle 83 N.º 601 — Necochea', '', 'Ana Ejemplo — DNI 30.123.456', '',
+    'Ingreso: 04/12/2026 — 14:00 hs', 'Egreso: 08/12/2026 — 10:00 hs', 'Estadía: 4 noches · Cortesía — Sin cargo', '', 'Contacto: (02262) 491924',
+  ].join('\n'));
+});
+
+test('Las seis plantillas generan mensajes sin variables crudas ni avisos', () => {
+  assert.equal(cfg.plantillas.length, 6);
+  for (const p of cfg.plantillas) {
+    for (const t of [A, 'Juan Pérez', '', 'camping reserva 2050 4 pasajeros uatre 1 cabaña 10 al 17 de enero 2027']) {
+      const m = mensaje(uno(t), cfg, p, { ...cfg.mensajes, mostrarImportes: true });
+      assert.ok(!/\{\{|\}\}|\[\[|\]\]|[\u0000\u0001]/.test(m), `${p.id}: ${m}`);
+      assert.ok(!/no disponible|pendiente de dato|undefined|null|NaN/i.test(m), `${p.id}: ${m}`);
+      assert.ok(!/^\s*$\n^\s*$/m.test(m), `${p.id}: líneas vacías dobles`);
+    }
+  }
+});
+
+test('Mensaje incompleto: solo con un nombre', () => {
+  const m = mensaje(uno('Juan Pérez'), cfg, cfg.plantillas[0]);
+  assert.equal(m, '𝗥𝗘𝗦𝗘𝗥𝗩𝗔\n\nJuan Pérez');
+});
+
+test('Plantilla con variables faltantes oculta líneas, etiquetas y separadores', () => {
+  const v = { a: 'X', b: '', separador: '────' };
+  const pl = { bloques: [{ texto: '{{separador}}\nA: {{a}}\nB: {{b}}\n[[Seg {{b}}]]\n{{separador}}', visible: true }, { texto: '{{separador}}\n[[{{b}}]]', visible: true }] };
+  assert.equal(generarMensaje(pl, v), 'A: X');
+  assert.equal(renderTexto('Hola[[ {{a}}]][[ y {{b}}]]!', v), 'Hola X!');
+});
+
+test('Importes solo con la opción activa y nunca si son provisorios', () => {
+  const C = 'Hotel 8\nreserva 2025\n2 adultos UATRE\nun niño 5 años\nentrada 10/01/2027\nsalida 15/01/2027';
+  assert.ok(!mensaje(uno(C), cfg, cfg.plantillas[0]).includes('112.500'));
+  assert.ok(mensaje(uno(C), cfg, cfg.plantillas[0], { ...cfg.mensajes, mostrarImportes: true }).includes('$112.500'));
+  const prov = uno('Hotel 8 particular Ana Paz entra 5/1/27 sale 7/1/27');
+  assert.equal(evaluar(prov, cfg, cfg.tarifario, hoy).calc.estado, 'provisorio');
+  assert.ok(!/\$/.test(mensaje(prov, cfg, cfg.plantillas[0], { ...cfg.mensajes, mostrarImportes: true })));
+});
+
+test('Ocultar DNI y teléfono', () => {
+  const m = mensaje(uno(A), cfg, cfg.plantillas[0], { ...cfg.mensajes, mostrarDni: false, mostrarTelefono: false });
+  assert.ok(!m.includes('30.123.456'));
+  assert.ok(!m.includes('491924'));
+});
+
+test('Estado pendiente no se presenta como confirmado', () => {
+  const r = uno('Hotel 8 reserva 9 pendiente Ana Paz');
+  for (const p of cfg.plantillas) {
+    const m = mensaje(r, cfg, p);
+    assert.ok(!/confirmamos|CONFIRMADA/i.test(m), p.id);
+  }
+});
+
+test('Advertencias nunca aparecen en el mensaje', () => {
+  const r = uno('Hotel 8\nAna Paz\ningreso 10/01/2027\negreso 05/01/2027');
+  const m = mensaje(r, cfg, cfg.plantillas[1]);
+  assert.ok(!/anterior|verific|aviso|falta/i.test(m));
+});
+
+test('Saltos de línea y Unicode se conservan', () => {
+  const m = mensaje(uno(A), cfg, cfg.plantillas[1]);
+  assert.ok(m.includes('🌾'));
+  assert.ok(m.includes('\n'));
+  assert.equal(estilizar('RESERVA 12', 'negrita-sans'), '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 𝟭𝟮');
+  assert.equal(estilizar('RESERVA', 'versalitas'), 'ʀᴇꜱᴇʀᴠᴀ');
+});
+
+test('Quitar emojis', () => {
+  const m = mensaje(uno(A), cfg, cfg.plantillas[4], { ...cfg.mensajes, quitarEmojis: true });
+  assert.ok(!/\p{Extended_Pictographic}/u.test(m), m);
+});
+
+test('Exportación y restauración de datos', () => {
+  const reg = { id: 'a1', datos: uno(A), creada: '2026-12-01T10:00:00Z', modificada: '2026-12-01T10:00:00Z', calculo: { importe: 0, estado: 'cortesia', noches: 4 } };
+  const json = JSON.stringify(crearRespaldo(cfg, [reg]));
+  const leido = leerRespaldo(json);
+  assert.equal(leido.reservas.length, 1);
+  assert.equal(leido.reservas[0].datos.pasajeros[0].dni, '30123456');
+  assert.equal(leido.config.establecimientos.length, 3);
+  assert.throws(() => leerRespaldo('{"app":"otra"}'), /no es una copia/);
+  assert.throws(() => leerRespaldo('no json'), /JSON/);
+  const csv = exportarCSV([reg], cfg);
+  assert.match(csv, /Ana Ejemplo/);
+  assert.match(csv, /30\.123\.456/);
+  const comb = combinarReservas([{ ...reg, modificada: '2026-12-02' }], [{ ...reg, id: 'b2' }]);
+  assert.equal(comb.length, 2);
+});
+
+test('Duplicados: mismo número y establecimiento se detectan, no se sobrescriben', () => {
+  const a = { id: 'a', datos: uno(A) };
+  const b = { id: 'b', datos: uno(A) };
+  const c = { id: 'c', datos: uno('Hotel 8 reserva 777 Luis Díaz') };
+  assert.deepEqual(posiblesDuplicados(a, [a, b, c]).map((x) => x.id), ['b']);
+});
+
+test('Historial: búsqueda por nombre, DNI y número; filtros', () => {
+  const regs = [
+    { id: 'a', datos: uno(A), modificada: '2' },
+    { id: 'b', datos: uno('medano reserva 50 Luis Díaz 30111222 cgt entra 3/3/27'), modificada: '1' },
+  ];
+  assert.deepEqual(filtrarHistorial(regs, { texto: 'ejemplo' }).map((r) => r.id), ['a']);
+  assert.deepEqual(filtrarHistorial(regs, { texto: '30.111.222' }).map((r) => r.id), ['b']);
+  assert.deepEqual(filtrarHistorial(regs, { texto: '1960' }).map((r) => r.id), ['a']);
+  assert.deepEqual(filtrarHistorial(regs, { establecimiento: 'medano' }).map((r) => r.id), ['b']);
+  assert.deepEqual(filtrarHistorial(regs, { categoria: 'cortesia' }).map((r) => r.id), ['a']);
+  assert.deepEqual(filtrarHistorial(regs, { desde: '2027-01-01' }).map((r) => r.id), ['b']);
+});
+
+test('Migración de configuración conserva cambios del usuario', () => {
+  const vieja = { establecimientos: [{ id: 'x', nombre: 'Nuevo' }], tarifario: { hotel: { uatre: 1 } } };
+  const m = migrarConfig(vieja);
+  assert.equal(m.establecimientos[0].nombre, 'Nuevo');
+  assert.equal(m.establecimientos[0].telefono, '');
+  assert.equal(m.tarifario.hotel.uatre, 1);
+  assert.equal(m.tarifario.hotel.cgt, 45000);
+  assert.equal(m.plantillas.length, 6);
+});

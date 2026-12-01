@@ -1,0 +1,11 @@
+{
+  "name": "reservas-uatre",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reservas UATRE — PWA local para generar mensajes de reservas",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "start": "node tools/servidor.js"
+  }
+}
