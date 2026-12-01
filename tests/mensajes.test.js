@@ -131,3 +131,13 @@ test('Migración de configuración conserva cambios del usuario', () => {
   assert.equal(m.tarifario.hotel.cgt, 45000);
   assert.equal(m.plantillas.length, 6);
 });
+
+test('Plantillas originales se actualizan al cambiar de versión; las personalizadas se conservan', () => {
+  const vieja = configBase();
+  vieja.versionPlantillas = 1;
+  vieja.plantillas[5].saludo = 'viejo';
+  vieja.plantillas.push({ ...vieja.plantillas[0], id: 'p-mia', base: false, nombre: 'Mía', saludo: 'mío' });
+  const m = migrarConfig(vieja);
+  assert.equal(m.plantillas[5].saludo, '¡Hola[[ {{titular}}]]! ¿Cómo estás?');
+  assert.equal(m.plantillas.find((p) => p.id === 'p-mia').saludo, 'mío');
+});

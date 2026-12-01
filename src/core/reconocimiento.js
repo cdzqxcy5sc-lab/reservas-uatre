@@ -34,7 +34,9 @@ const STOP = new Set(('dni d.n.i documento doc entra entran entrada ingreso ingr
   'mascota mascotas perro perra gato gata fecha nacimiento nac nacido nacida hs horas hora dias dia pesos ars se va van a estadia obs ' +
   'observaciones modalidad categoria un una uno dos tres cuatro cinco seis siete ocho nueve diez acompanante acompanantes esposa esposo ' +
   'marido mujer senor senora sr sra familia grupo tambien mas u s/c gratuito gratuita cada c/u p/p p/n diario diaria importe precio ' +
-  'monto valor contacto movil desde hasta lunes martes miercoles jueves viernes sabado domingo hoy manana').split(/\s+/));
+  'monto valor contacto movil desde hasta lunes martes miercoles jueves viernes sabado domingo hoy manana ' +
+  'numeros nombre nombres apellido apellidos datos documentos dnis ocupantes integrantes fechas lista listado detalle detalles ' +
+  'titulares pasajera pasajeras acompanantes info informacion consulta solicitud').split(/\s+/));
 const PARTICULAS = new Set(['de', 'del', 'la', 'las', 'los', 'da', 'di', 'van', 'von']);
 const RX_MENOR = /\b(menor(es)?|nin[oa]s?|bebes?|hij[oa]s?|chic[oa]s?|nene|nena)\b/;
 
@@ -327,6 +329,11 @@ function extraerNombres(o, w, out) {
     else if (esLetra && !STOP.has(n) && n.length >= 1) out.sueltos.push(t);
   }
   cerrar();
+  // Una sola palabra seguida de ':' es un rótulo ("Pasajeros:", "Datos:"), no un nombre
+  if (corridas.length === 1 && corridas[0].length === 1 && /^\s*[\p{L}]+\s*:\s*$/u.test(o)) {
+    out.sueltos.push(corridas[0][0]);
+    return;
+  }
   const tieneContexto = out.dnis.length || out.edades.length || out.titular || out.menor;
   const soloUnaCorrida = corridas.length === 1 && !out.sueltos.length;
   for (const c of corridas) {

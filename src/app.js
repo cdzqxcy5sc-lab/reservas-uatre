@@ -10,7 +10,7 @@ import { formatearMoneda, formatearDni, uid, clonar } from './core/texto.js';
 import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from './core/respaldo.js';
 import * as db from './almacenamiento.js';
 
-export const VERSION_APP = '1.0.1';
+export const VERSION_APP = '1.0.3';
 
 // ---------- Estado ----------
 const S = {
@@ -57,6 +57,22 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.remove('visible'), 2200);
 }
 
+// Diálogos propios (los nativos confirm/alert no funcionan en todos los contextos)
+function dialogo(msg, botones) {
+  return new Promise((resolve) => {
+    const previo = document.activeElement;
+    const fondo = h('div', { class: 'hoja-fondo centrado', role: 'alertdialog', 'aria-modal': 'true' });
+    const cerrar = (v) => { fondo.remove(); previo?.focus?.(); resolve(v); };
+    const bs = botones.map((b) => h('button', { class: b.clase || '', onclick: () => cerrar(b.v) }, b.t));
+    fondo.append(h('div', { class: 'dialogo' }, h('p', {}, msg), h('div', { class: 'fila', style: 'justify-content:flex-end;margin-top:16px' }, bs)));
+    fondo.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(botones[0].v); });
+    document.body.append(fondo);
+    bs[bs.length - 1].focus();
+  });
+}
+const confirmar = (msg) => dialogo(msg, [{ t: 'Cancelar', v: false }, { t: 'Aceptar', v: true, clase: 'primario' }]);
+const avisar = (msg) => dialogo(msg, [{ t: 'Entendido', v: true, clase: 'primario' }]);
+
 function debounce(fn, ms) {
   let t;
   return (...a) => {
@@ -102,6 +118,19 @@ async function compartir(texto) {
 }
 
 async function descargar(nombre, contenido, tipo) {
+  // Dentro de Claude (página publicada) se usa la capacidad de descargas del entorno.
+  if (typeof globalThis.claude?.use === 'function') {
+    const dl = await globalThis.claude.use('downloads').catch(() => null);
+    if (dl) {
+      try {
+        await dl.save({ filename: nombre, data: contenido });
+        toast('Archivo guardado');
+      } catch (e) {
+        if (e?.code !== 'declined') await avisar('No se pudo guardar el archivo en esta vista. Abrí la app en Safari o en la computadora para exportar.');
+      }
+      return;
+    }
+  }
   const blob = new Blob([contenido], { type: tipo });
   const tactil = matchMedia('(pointer: coarse)').matches;
   if (tactil && typeof File !== 'undefined') {
@@ -217,7 +246,8 @@ function vistaNueva(app) {
 
   app.append(
     h('div', { class: 'cabecera' },
-      h('div', {}, h('h1', {}, 'Reservas UATRE'), h('div', { class: 'sub', id: 'estDetectado' }, 'Nueva reserva')),
+      h('div', { class: 'marca' }, h('img', { src: 'icons/logo-uatre.png', alt: 'UATRE', class: 'logo', width: '48', height: '48' }),
+        h('div', {}, h('h1', {}, 'Reservas UATRE'), h('div', { class: 'sub', id: 'estDetectado' }, 'Nueva reserva'))),
       h('div', { class: 'acciones' }, h('button', { class: 'icono', 'aria-label': 'Ajustes', onclick: () => irA('ajustes') }, '⚙︎'))),
     h('section', { class: 'tarjeta' },
       h('label', { class: 'campo' }, 'Establecimiento', selEst),
@@ -623,7 +653,7 @@ async function duplicarRegistro(r) {
 }
 
 async function eliminarRegistro(r) {
-  if (!confirm(`¿Eliminar la reserva ${r.datos.numero ? '#' + r.datos.numero : 'seleccionada'}? No se puede deshacer.`)) return;
+  if (!await confirmar(`¿Eliminar la reserva ${r.datos.numero ? '#' + r.datos.numero : 'seleccionada'}? No se puede deshacer.`)) return;
   await db.borrarReserva(r.id);
   S.regs = S.regs.filter((x) => x.id !== r.id);
   S.sesion.items = S.sesion.items.filter((x) => x.id !== r.id);
@@ -634,7 +664,7 @@ async function eliminarRegistro(r) {
 
 async function exportarCsv() {
   if (!S.regs.length) return toast('No hay reservas para exportar');
-  if (!confirm('El archivo contiene nombres y DNI. ¿Exportar?')) return;
+  if (!await confirmar('El archivo contiene nombres y DNI. ¿Exportar?')) return;
   await descargar(`reservas-uatre-${new Date().toISOString().slice(0, 10)}.csv`, exportarCSV(filtrarHistorial(S.regs, {}), S.cfg), 'text/csv');
 }
 
@@ -690,7 +720,7 @@ async function duplicarPlantilla(p) {
 }
 
 async function eliminarPlantilla(p) {
-  if (!confirm(`¿Eliminar la plantilla "${p.nombre}"?`)) return;
+  if (!await confirmar(`¿Eliminar la plantilla "${p.nombre}"?`)) return;
   S.cfg.plantillas = S.cfg.plantillas.filter((x) => x.id !== p.id);
   if (S.cfg.plantillaPredeterminada === p.id) S.cfg.plantillaPredeterminada = S.cfg.plantillas[0].id;
   for (const it of S.sesion.items) if (it.plantillaId === p.id) it.plantillaId = S.cfg.plantillaPredeterminada;
@@ -699,7 +729,7 @@ async function eliminarPlantilla(p) {
 }
 
 async function restaurarOriginales() {
-  if (!confirm('¿Restaurar las seis plantillas originales? Tus plantillas personalizadas se conservan.')) return;
+  if (!await confirmar('¿Restaurar las seis plantillas originales? Tus plantillas personalizadas se conservan.')) return;
   const custom = S.cfg.plantillas.filter((p) => !p.base);
   S.cfg.plantillas = [...clonar(PLANTILLAS_BASE), ...custom];
   await guardarConfig();
@@ -891,7 +921,7 @@ function editorEstablecimiento(orig) {
       campo('Ubicación (enlace de mapas)', 'ubicacion', h('input', { value: e.ubicacion || '', inputmode: 'url', oninput: (ev) => { e.ubicacion = ev.target.value; } }), 'ancho')),
     orig ? h('div', { class: 'fila', style: 'margin-top:14px' },
       ESTABLECIMIENTOS_BASE.some((b) => b.id === e.id) ? h('button', { class: 'chico', onclick: async () => {
-        if (!confirm('¿Restaurar los datos originales de este establecimiento?')) return;
+        if (!await confirmar('¿Restaurar los datos originales de este establecimiento?')) return;
         const i = S.cfg.establecimientos.findIndex((x) => x.id === e.id);
         S.cfg.establecimientos[i] = clonar(ESTABLECIMIENTOS_BASE.find((b) => b.id === e.id));
         await guardarConfig();
@@ -900,7 +930,7 @@ function editorEstablecimiento(orig) {
         render();
       } }, 'Restaurar datos originales') : null,
       h('button', { class: 'chico peligro', onclick: async () => {
-        if (!confirm(`¿Eliminar ${e.nombre}? Las reservas guardadas no se borran.`)) return;
+        if (!await confirmar(`¿Eliminar ${e.nombre}? Las reservas guardadas no se borran.`)) return;
         S.cfg.establecimientos = S.cfg.establecimientos.filter((x) => x.id !== e.id);
         await guardarConfig();
         document.querySelector('.hoja-fondo')?.remove();
@@ -920,7 +950,7 @@ function editorEstablecimiento(orig) {
 }
 
 async function exportarRespaldo() {
-  if (!confirm('La copia contiene nombres y DNI. Guardala en un lugar seguro. ¿Continuar?')) return;
+  if (!await confirmar('La copia contiene nombres y DNI. Guardala en un lugar seguro. ¿Continuar?')) return;
   const json = JSON.stringify(crearRespaldo(S.cfg, S.regs), null, 1);
   await descargar(`reservas-uatre-copia-${new Date().toISOString().slice(0, 10)}.json`, json, 'application/json');
   await db.guardarKV('ultimoRespaldo', ahora());
@@ -930,10 +960,12 @@ async function restaurarRespaldo(file) {
   if (!file) return;
   try {
     const r = leerRespaldo(await file.text());
-    const reemplazar = confirm(`Copia con ${r.reservas.length} reservas.\n\nAceptar: REEMPLAZAR todo el historial actual.\nCancelar: COMBINAR con el historial actual.`);
-    S.regs = combinarReservas(S.regs, r.reservas, reemplazar ? 'reemplazar' : 'combinar');
+    const modo = await dialogo(`La copia tiene ${r.reservas.length} reservas.\n\nCombinar: suma las reservas de la copia a las actuales.\nReemplazar: borra el historial actual y deja solo el de la copia.`, [
+      { t: 'Cancelar', v: null }, { t: 'Combinar', v: 'combinar', clase: 'primario' }, { t: 'Reemplazar todo', v: 'reemplazar', clase: 'peligro' }]);
+    if (!modo) return;
+    S.regs = combinarReservas(S.regs, r.reservas, modo);
     await db.reemplazarReservas(S.regs);
-    if (r.config && confirm('¿Restaurar también la configuración (establecimientos, tarifario, plantillas)?')) {
+    if (r.config && await confirmar('¿Restaurar también la configuración (establecimientos, tarifario, plantillas)?')) {
       S.cfg = r.config;
       await guardarConfig();
       S.opc = { ...S.cfg.mensajes };
@@ -942,12 +974,12 @@ async function restaurarRespaldo(file) {
     toast('Copia restaurada');
     render();
   } catch (e) {
-    alert('No se pudo restaurar: ' + e.message);
+    await avisar('No se pudo restaurar: ' + e.message);
   }
 }
 
 async function eliminarHistorial() {
-  if (!confirm('¿Eliminar TODAS las reservas guardadas? Esta acción no se puede deshacer. Te recomendamos crear una copia antes.')) return;
+  if (!await confirmar('¿Eliminar TODAS las reservas guardadas? Esta acción no se puede deshacer. Te recomendamos crear una copia antes.')) return;
   await db.reemplazarReservas([]);
   S.regs = [];
   S.sesion = nuevaSesion();
@@ -956,7 +988,7 @@ async function eliminarHistorial() {
 }
 
 async function restablecerApp() {
-  if (!confirm('¿Restablecer la aplicación? Se borran reservas, plantillas personalizadas y ajustes. No se puede deshacer.')) return;
+  if (!await confirmar('¿Restablecer la aplicación? Se borran reservas, plantillas personalizadas y ajustes. No se puede deshacer.')) return;
   await db.borrarTodo();
   S.cfg = configBase();
   await guardarConfig();

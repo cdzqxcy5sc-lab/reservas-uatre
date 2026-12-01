@@ -213,6 +213,9 @@ export function generarMensaje(plantilla, vars, opc = {}) {
 // ---------- Plantillas predeterminadas ----------
 const b = (id, nombre, texto) => ({ id, nombre, texto, visible: true });
 
+// Subir este número cuando cambian las plantillas originales: se actualizan solas al abrir la app.
+export const VERSION_PLANTILLAS = 2;
+
 export const PLANTILLAS_BASE = [
   {
     id: 'p01-ejecutivo', nombre: 'Estilo 01 — Ejecutivo compacto', base: true,
@@ -292,7 +295,7 @@ export const PLANTILLAS_BASE = [
     id: 'p06-atencion', nombre: 'Estilo 06 — Atención al pasajero', base: true,
     descripcion: 'Saludo personalizado, lenguaje cordial y despedida.',
     encabezado: { texto: 'RESERVA', estilo: 'negrita-wa', mostrarNumero: true, mostrarEstado: true },
-    separador: 'ninguno', espaciado: 'normal', saludo: '¡Hola[[ {{nombre}}]]! ¿Cómo estás?', despedida: '¡Te esperamos! 😊',
+    separador: 'ninguno', espaciado: 'normal', saludo: '¡Hola[[ {{titular}}]]! ¿Cómo estás?', despedida: '¡Te esperamos! 😊',
     bloques: [
       b('sal', 'Saludo', '{{saludo}}'),
       b('con', 'Confirmación', '{{frase_estado}}[[ en *{{establecimiento}}*]].\n[[Número de reserva: *{{reserva}}*]]'),

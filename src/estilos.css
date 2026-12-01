@@ -190,3 +190,9 @@ table.tarifas td { padding: 4px; }
 .oculto-visual { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 hr { border: 0; border-top: 1px solid var(--borde); margin: 14px 0; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.hoja-fondo.centrado { align-items: center; padding: 16px; z-index: 60; }
+.dialogo { background: var(--tarjeta); border-radius: 16px; padding: 18px; max-width: 440px; width: 100%; box-shadow: 0 10px 40px rgba(0,0,0,.2); animation: subir .18s ease-out; }
+.dialogo p { white-space: pre-line; font-size: 1rem; margin: 0; }
+.marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logo { width: 48px; height: 48px; object-fit: contain; flex: none; }

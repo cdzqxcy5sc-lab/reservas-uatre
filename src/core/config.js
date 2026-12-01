@@ -1,6 +1,6 @@
 // Configuración predeterminada y migraciones de esquema.
 import { clonar } from './texto.js';
-import { PLANTILLAS_BASE } from './plantillas.js';
+import { PLANTILLAS_BASE, VERSION_PLANTILLAS } from './plantillas.js';
 
 export const ESQUEMA_CONFIG = 1;
 
@@ -109,6 +109,7 @@ export function configBase() {
     tarifario: clonar(TARIFARIO_BASE),
     plantillas: clonar(PLANTILLAS_BASE),
     plantillaPredeterminada: PLANTILLAS_BASE[0].id,
+    versionPlantillas: VERSION_PLANTILLAS,
     mensajes: clonar(MENSAJES_BASE),
     apariencia: { tema: 'auto', tamano: 100 },
   };
@@ -128,6 +129,11 @@ export function migrarConfig(cfg) {
   if (!Array.isArray(out.establecimientos) || !out.establecimientos.length) out.establecimientos = base.establecimientos;
   out.establecimientos = out.establecimientos.map((e) => ({ ...establecimientoVacio(), ...e }));
   if (!Array.isArray(out.plantillas) || !out.plantillas.length) out.plantillas = base.plantillas;
+  // Actualiza las plantillas originales cuando cambia su versión (las personalizadas no se tocan)
+  if ((cfg.versionPlantillas || 1) < VERSION_PLANTILLAS) {
+    out.plantillas = out.plantillas.map((p) => (p.base ? clonar(PLANTILLAS_BASE.find((b) => b.id === p.id) || p) : p));
+    out.versionPlantillas = VERSION_PLANTILLAS;
+  }
   // Agrega plantillas base nuevas que no existan
   for (const p of base.plantillas) if (!out.plantillas.some((x) => x.id === p.id)) out.plantillas.push(p);
   if (!out.plantillas.some((p) => p.id === out.plantillaPredeterminada)) out.plantillaPredeterminada = out.plantillas[0].id;

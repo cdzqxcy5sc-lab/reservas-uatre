@@ -1,6 +1,6 @@
 // Service worker de Reservas UATRE: caché de la aplicación para uso sin conexión.
 // Cambiar VERSION en cada publicación para forzar la actualización.
-const VERSION = 'reservas-uatre-v1.0.1';
+const VERSION = 'reservas-uatre-v1.0.3';
 const RECURSOS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const RECURSOS = [
   './src/core/texto.js',
   './src/core/unicode.js',
   './src/core/validacion.js',
+  './icons/logo-uatre.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

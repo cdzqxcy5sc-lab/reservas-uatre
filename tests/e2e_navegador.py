@@ -131,11 +131,10 @@ with sync_playwright() as p:
     pg.click('text=Claro')
 
     # Exportar copia de seguridad (escritorio: descarga)
-    pg.on('dialog', lambda d: d.accept())
+    pg.evaluate("matchMedia = (q) => ({ matches: false, addEventListener(){} })")
+    pg.click('text=Crear copia de seguridad')
     with pg.expect_download() as dl:
-        ctx2 = None
-        pg.evaluate("matchMedia = (q) => ({ matches: false, addEventListener(){} })")
-        pg.click('text=Crear copia de seguridad')
+        pg.click('.dialogo button:has-text("Aceptar")')
     ruta = dl.value.path()
     datos = json.load(open(ruta, encoding='utf-8'))
     ok(datos['app'] == 'reservas-uatre' and len(datos['reservas']) >= 3, f"Copia de seguridad exportada ({len(datos['reservas'])} reservas)")
@@ -156,11 +155,14 @@ with sync_playwright() as p:
     # Restablecer y restaurar copia
     blur(); pg.click('#tabs >> text=Ajustes')
     pg.click('text=Eliminar historial')
+    pg.click('.dialogo button:has-text("Aceptar")')
     blur(); pg.click('#tabs >> text=Historial')
     ok(pg.locator('#listaHist > li.vacio').count() == 1, 'Eliminar historial')
     blur(); pg.click('#tabs >> text=Ajustes')
     pg.set_input_files('input[type=file]', ruta)
-    pg.wait_for_timeout(500)
+    pg.click('.dialogo button:has-text("Combinar")')
+    pg.click('.dialogo button:has-text("Cancelar")')
+    pg.wait_for_timeout(300)
     blur(); pg.click('#tabs >> text=Historial')
     ok(pg.locator('#listaHist > li').count() >= 3, 'Restaurar copia de seguridad')
 

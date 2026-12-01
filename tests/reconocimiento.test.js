@@ -231,3 +231,8 @@ test('Monto total expreso se respeta', () => {
   assert.equal(ev.calc.estado, 'manual');
   assert.equal(ev.calc.importe, 120000);
 });
+
+test('Rótulos como "Números" o "Pasajeros:" no se toman como nombres', () => {
+  const r = uno('hotel 8\nNúmeros\nÁvila Karina Haydee\nPérez Ana\nTitulares:\nentra 4/12/26 sale 8/12/26');
+  assert.deepEqual(r.pasajeros.map((p) => p.nombre), ['Ávila Karina Haydee', 'Pérez Ana']);
+});
