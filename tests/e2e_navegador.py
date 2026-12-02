@@ -42,7 +42,7 @@ with sync_playwright() as p:
     pg.click('#procesar')
     pg.wait_for_selector('#mensaje')
     msj = pg.input_value('#mensaje')
-    ok('𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬' in msj and 'Ana Ejemplo, DNI 30.123.456' in msj and 'Estadía: 4 noches' in msj, 'Mensaje del ejemplo A generado')
+    ok('ʀᴇꜱᴇʀᴠᴀ N° 1960' in msj and 'Ana Ejemplo | DNI 30.123.456' in msj and '𝗘𝘀𝘁𝗮𝗱í𝗮: 4 noches' in msj, 'Mensaje del ejemplo A generado')
     ok('Hotel 8 de Octubre (reconocido)' in pg.inner_text('#estDetectado'), 'Establecimiento reconocido en el encabezado')
     pg.screenshot(path=f'{CAPT}/02-ejemplo-a.png', full_page=True)
 
@@ -52,9 +52,9 @@ with sync_playwright() as p:
     ok(copiado == msj, 'Copiar pone el mensaje exacto (con Unicode y saltos de línea) en el portapapeles')
 
     # Cambiar estilo
-    pg.click('#estilos >> text=Institucional UATRE')
+    pg.click('#estilos >> text=Estilo 3 · Flechas')
     m2 = pg.input_value('#mensaje')
-    ok('🌾 *UATRE · RESERVA*' in m2 and '🔖 Número de reserva: *1960*' in m2, 'Cambio a estilo 02 institucional')
+    ok('✓ ʀᴇꜱᴇʀᴠᴀ N° 1960' in m2 and '↳ 𝗜𝗻𝗴𝗿𝗲𝘀𝗼' in m2, 'Cambio a estilo 3')
     # Ocultar DNI
     pg.click('#previa .chip:has-text("DNI")')
     ok('30.123.456' not in pg.input_value('#mensaje'), 'Ocultar DNI en el mensaje')
@@ -121,7 +121,7 @@ with sync_playwright() as p:
     pg.click('text=Editar >> nth=0')
     pg.wait_for_selector('.hoja .previa')
     antes = pg.inner_text('.hoja .previa')
-    pg.fill('.hoja [data-campo=et] input', 'CONFIRMACIÓN')
+    pg.fill('.hoja .bloque textarea >> nth=0', 'PRUEBA EN VIVO')
     ok(pg.inner_text('.hoja .previa') != antes, 'Vista previa de plantilla en tiempo real')
     pg.screenshot(path=f'{CAPT}/05-editor-plantilla.png', full_page=False)
     pg.click('.hoja >> text=Cancelar')

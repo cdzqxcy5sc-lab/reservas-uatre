@@ -1,4 +1,4 @@
-# Reservas UATRE — v1.1.8
+# Reservas UATRE — v1.2.0
 
 PWA (aplicación web instalable) que convierte texto desordenado en mensajes de reserva listos para WhatsApp. Procesa y guarda todo en el dispositivo. Sin servidor, sin cuentas, sin APIs pagas, sin dependencias.
 
@@ -66,7 +66,7 @@ Importante: los datos de la app instalada están separados de los de Safari. Us�
 ## Actualizar
 
 1. Reemplazar los archivos en el repositorio.
-2. En `sw.js` cambiar `VERSION` (ej. `reservas-uatre-v1.1.8`) y en `src/app.js` `VERSION_APP`. Si agregás archivos nuevos, sumarlos a `RECURSOS` en `sw.js`.
+2. En `sw.js` cambiar `VERSION` (ej. `reservas-uatre-v1.2.0`) y en `src/app.js` `VERSION_APP`. Si agregás archivos nuevos, sumarlos a `RECURSOS` en `sw.js`.
 3. Al abrir la app con conexión aparece "Hay una actualización disponible" → **Actualizar**. Las reservas y ajustes se conservan.
 
 ## Copias de seguridad

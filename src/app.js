@@ -10,7 +10,7 @@ import { formatearMoneda, formatearDni, uid, clonar } from './core/texto.js';
 import { crearRespaldo, leerRespaldo, combinarReservas, posiblesDuplicados, exportarCSV, filtrarHistorial } from './core/respaldo.js';
 import * as db from './almacenamiento.js';
 
-export const VERSION_APP = '1.1.8';
+export const VERSION_APP = '1.2.0';
 
 // ---------- Estado ----------
 const S = {
@@ -547,7 +547,7 @@ function tarjetaPrevia(item) {
         actualizarDerivados();
         guardarDiferido(item);
       },
-    }, p.nombre.replace(/^Estilo\s+/, '').replace(' — ', ' ')))),
+    }, p.nombre))),
     h('div', { class: 'chips', style: 'margin:8px 0 10px' }, toggle('mostrarImportes', 'Importes'), toggle('mostrarDni', 'DNI')),
     ta,
     h('div', { class: 'fila', style: 'justify-content:flex-end' }, h('button', { class: 'chico texto', id: 'restaurar', hidden: item.mensajeManual == null, onclick: () => {

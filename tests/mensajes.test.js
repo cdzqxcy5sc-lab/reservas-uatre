@@ -12,20 +12,20 @@ const hoy = new Date(2026, 11, 1);
 const uno = (t) => interpretar(t, cfg, { hoy }).reservas[0];
 const A = 'hotel 8 octubre\n1960\nAna Ejemplo\n30123456\nentra 4/12/26\nsale 8/12/26\ncortesia';
 
-test('Ejemplo A — Ejecutivo produce el mensaje esperado', () => {
+test('Ejemplo A — Estilo 1 produce el mensaje esperado', () => {
   const m = mensaje(uno(A), cfg, cfg.plantillas[0]);
   assert.equal(m, [
-    '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 #𝟭𝟵𝟲𝟬', '*Hotel 8 de Octubre*, Necochea', '',
-    'Titular: Ana Ejemplo, DNI 30.123.456', 'Condición: Cortesía, sin cargo', '',
-    'Ingreso: 04/12/2026, 14:00 hs', 'Egreso: 08/12/2026, 10:00 hs', 'Estadía: 4 noches', '', 'Calle 83 N.º 601 · (02262) 491924',
+    '𝗛𝗢𝗧𝗘𝗟 𝟴 𝗗𝗘 𝗢𝗖𝗧𝗨𝗕𝗥𝗘', 'ʀᴇꜱᴇʀᴠᴀ N° 1960', 'Calle 83 N° 601 - Necochea', '───────── ◇ ─────────',
+    'Ana Ejemplo | DNI 30.123.456', '▪ 𝗜𝗻𝗴𝗿𝗲𝘀𝗼: viernes 04/12 · 14 hs', '▪ 𝗘𝗴𝗿𝗲𝘀𝗼: martes 08/12 · 10 hs', '▪ 𝗘𝘀𝘁𝗮𝗱í𝗮: 4 noches', '▪ 𝗠𝗼𝗱𝗮𝗹𝗶𝗱𝗮𝗱: Cortesía',
+    '───────── ◇ ─────────', '☎ Contacto: (02262) 491924',
   ].join('\n'));
 });
 
 test('Mixta: la condición va junto a cada pasajero', () => {
   const r = uno('Hotel 8\nJuan Pérez uatre\nAna Gómez cgt\nentra 5/1/27 sale 7/1/27');
   const m = mensaje(r, cfg, cfg.plantillas[1]);
-  assert.ok(m.includes('Titular: Juan Pérez (Afiliado UATRE)'), m);
-  assert.ok(m.includes('Acompañante: Ana Gómez (Afiliado CGT)'), m);
+  assert.ok(m.includes('Juan Pérez | Afiliado UATRE'), m);
+  assert.ok(m.includes('Ana Gómez | Afiliado CGT'), m);
 });
 
 test('Las tres plantillas generan mensajes sin variables crudas ni avisos', () => {
@@ -42,7 +42,7 @@ test('Las tres plantillas generan mensajes sin variables crudas ni avisos', () =
 
 test('Mensaje incompleto: solo con un nombre', () => {
   const m = mensaje(uno('Juan Pérez'), cfg, cfg.plantillas[0]);
-  assert.equal(m, '𝗥𝗘𝗦𝗘𝗥𝗩𝗔\n\nTitular: Juan Pérez');
+  assert.equal(m, 'ʀᴇꜱᴇʀᴠᴀ\n───────── ◇ ─────────\nJuan Pérez');
 });
 
 test('Plantilla con variables faltantes oculta líneas, etiquetas y separadores', () => {
@@ -71,7 +71,8 @@ test('Estado pendiente no se presenta como confirmado', () => {
   const r = uno('Hotel 8 reserva 9 pendiente Ana Paz');
   for (const p of cfg.plantillas) {
     const m = mensaje(r, cfg, p);
-    assert.ok(!/confirmamos|CONFIRMADA/i.test(m), p.id);
+    assert.ok(!/confirmamos|CONFIRMADA|✓/i.test(m), p.id);
+    assert.ok(m.includes('ʀᴇꜱᴇʀᴠᴀ ᴘᴇɴᴅɪᴇɴᴛᴇ N° 9'), m);
   }
 });
 
@@ -83,14 +84,14 @@ test('Advertencias nunca aparecen en el mensaje', () => {
 
 test('Saltos de línea y Unicode se conservan', () => {
   const m = mensaje(uno(A), cfg, cfg.plantillas[1]);
-  assert.ok(m.includes('🌾'));
+  assert.ok(m.includes('𝗛𝗢𝗧𝗘𝗟 𝟴 𝗗𝗘 𝗢𝗖𝗧𝗨𝗕𝗥𝗘'));
   assert.ok(m.includes('\n'));
   assert.equal(estilizar('RESERVA 12', 'negrita-sans'), '𝗥𝗘𝗦𝗘𝗥𝗩𝗔 𝟭𝟮');
   assert.equal(estilizar('RESERVA', 'versalitas'), 'ʀᴇꜱᴇʀᴠᴀ');
 });
 
 test('Quitar emojis', () => {
-  const m = mensaje(uno(A), cfg, cfg.plantillas[1], { ...cfg.mensajes, quitarEmojis: true });
+  const m = mensaje(uno(A), cfg, cfg.plantillas[0], { ...cfg.mensajes, quitarEmojis: true });
   assert.ok(!/\p{Extended_Pictographic}/u.test(m), m);
 });
 
@@ -148,18 +149,17 @@ test('Migración: quedan las 3 originales actualizadas; las personalizadas se co
   vieja.plantillas.push({ ...vieja.plantillas[0], id: 'p-mia', base: false, nombre: 'Mía', despedida: 'mío' });
   vieja.plantillaPredeterminada = 'p06-atencion';
   const m = migrarConfig(vieja);
-  assert.deepEqual(m.plantillas.map((p) => p.id), ['p01-ejecutivo', 'p02-institucional', 'p03-boutique', 'p-mia']);
+  assert.deepEqual(m.plantillas.map((p) => p.id), ['p01-rombos', 'p02-simple', 'p03-flechas', 'p-mia']);
   assert.equal(m.plantillas[0].despedida, '');
-  assert.equal(m.plantillaPredeterminada, 'p01-ejecutivo');
+  assert.equal(m.plantillaPredeterminada, 'p01-rombos');
 });
 
 test('Varios números de reserva en una línea → un mensaje con todos', () => {
   const r = uno('Hotel 8\nreservas 1960 y 1961\nAna Paz\nLuis Díaz\nentra 4/12/26 sale 8/12/26\ncortesia');
   assert.equal(r.numero, '1960 / 1961');
   const m = mensaje(r, cfg, cfg.plantillas[0]);
-  assert.ok(m.includes('𝗥𝗘𝗦𝗘𝗥𝗩𝗔𝗦 #𝟭𝟵𝟲𝟬 · #𝟭𝟵𝟲𝟭'), m);
-  assert.ok(mensaje(r, cfg, cfg.plantillas[2]).includes('𝑹𝒆𝒔𝒆𝒓𝒗𝒂𝒔 #𝟏𝟗𝟔𝟎 · #𝟏𝟗𝟔𝟏'));
-  assert.ok(mensaje(r, cfg, cfg.plantillas[1]).includes('🔖 Números de reserva: *1960 · 1961*'));
+  assert.ok(m.includes('ʀᴇꜱᴇʀᴠᴀꜱ N° 1960 y 1961'), m);
+  assert.ok(mensaje(r, cfg, cfg.plantillas[2]).includes('✓ ʀᴇꜱᴇʀᴠᴀꜱ N° 1960 y 1961'));
   assert.equal(uno('reserva 2025, 2 adultos uatre').numero, '2025');
   assert.equal(uno('nr 10/11/12').numero !== undefined, true);
 });
@@ -172,7 +172,7 @@ test('Reservas separadas de la misma estadía se unen en un solo mensaje', () =>
   assert.deepEqual(f.pasajeros.map((p) => [p.nombre, p.titular]), [['Ana Paz', true], ['Luis Díaz', false]]);
   const g = mensajeAgrupado(rs.map((datos) => ({ datos })), cfg, cfg.plantillas[0]);
   assert.ok(g.unificado);
-  assert.equal((g.texto.match(/Hotel 8 de Octubre/g) || []).length, 1);
+  assert.equal((g.texto.match(/𝗛𝗢𝗧𝗘𝗟 𝟴 𝗗𝗘 𝗢𝗖𝗧𝗨𝗕𝗥𝗘/gu) || []).length, 1);
   assert.ok(g.texto.includes('Ana Paz') && g.texto.includes('Luis Díaz'));
   // distinta estadía → uno debajo del otro
   rs[1].egreso = '2027-01-09';
@@ -185,6 +185,6 @@ test('Alojamiento solo para bungalows del 22 de Agosto', () => {
   const c = uno('bungalows\nreserva 9\nAna Paz\n2 bungalows uatre\nentra 4/1/27 sale 6/1/27');
   assert.equal(c.establecimientoId, 'complejo22');
   assert.equal(c.cantidadCabanas, 2);
-  assert.ok(mensaje(c, cfg, cfg.plantillas[1]).includes('🏡 Alojamiento: 2 bungalows'));
+  assert.ok(mensaje(c, cfg, cfg.plantillas[0]).includes('▪ 𝗔𝗹𝗼𝗷𝗮𝗺𝗶𝗲𝗻𝘁𝗼: 2 bungalows'));
   assert.equal(evaluar(c, cfg, cfg.tarifario, hoy).calc.importe, 2 * 45000 * 2);
 });

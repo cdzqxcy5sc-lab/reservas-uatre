@@ -118,3 +118,7 @@ Los hoteles no informan tipo ni número de habitación en el mensaje. Solo el Co
 ## 15. Orden de los mensajes (v1.1.8)
 
 Los tres estilos siguen el mismo orden: 1) reserva y establecimiento; 2) titular con DNI, su condición (Afiliado UATRE, CGT, Particular o Cortesía) y acompañantes; 3) estadía (ingreso, egreso, noches, bungalow); 4) importe y observaciones; 5) dirección y teléfono. Si las categorías son mixtas, la condición va al lado de cada pasajero.
+
+## 16. Estilos v1.2.0
+
+Tres estilos definidos por Tomás: Estilo 1 · Rombos, Estilo 2 · Simple, Estilo 3 · Flechas. Orden: establecimiento en negrita Unicode, línea de reserva en versalitas con N°, dirección con guion corto, pasajeros "Nombre | DNI", estadía (fechas sin año, día de la semana, hora en formato "14 hs"), modalidad, contacto. Estilo 3 muestra ✓ solo si la reserva no está pendiente ni cancelada.

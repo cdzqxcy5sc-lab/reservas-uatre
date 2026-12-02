@@ -14,15 +14,16 @@ export const SEPARADORES = {
   fino: '────────────────',
   grueso: '━━━━━━━━━━━━━━━━',
   doble: '════════════════',
+  rombo: '───────── ◇ ─────────',
   puntos: '· · · · · · · · · ·',
   ninguno: '',
 };
 
 export const VARIABLES = {
-  Reserva: ['reserva', 'titulo_reserva', 'estado_reserva', 'frase_estado', 'observaciones', 'encabezado'],
-  Establecimiento: ['establecimiento', 'emoji_establecimiento', 'direccion_establecimiento', 'referencia', 'localidad', 'provincia', 'telefono_establecimiento', 'ubicacion_maps', 'condiciones'],
-  Pasajeros: ['titular', 'titular_linea', 'nombre', 'apellido', 'dni', 'pasajeros', 'pasajeros_lista', 'pasajeros_linea', 'acompanantes', 'acompanantes_lista', 'acompanantes_bloque', 'resumen_pasajeros', 'cantidad_pasajeros', 'cantidad_adultos', 'cantidad_menores'],
-  Estadía: ['ingreso', 'egreso', 'dia_ingreso', 'dia_egreso', 'hora_ingreso', 'hora_egreso', 'noches', 'alojamiento', 'detalle_alojamiento', 'habitacion', 'cantidad_cabanas'],
+  Reserva: ['linea_reserva', 'marca_confirmada', 'reserva', 'titulo_reserva', 'estado_reserva', 'frase_estado', 'observaciones', 'encabezado'],
+  Establecimiento: ['establecimiento_titulo', 'direccion_corta', 'establecimiento', 'emoji_establecimiento', 'direccion_establecimiento', 'referencia', 'localidad', 'provincia', 'telefono_establecimiento', 'ubicacion_maps', 'condiciones'],
+  Pasajeros: ['pasajeros_barra', 'titular', 'titular_linea', 'nombre', 'apellido', 'dni', 'pasajeros', 'pasajeros_lista', 'pasajeros_linea', 'acompanantes', 'acompanantes_lista', 'acompanantes_bloque', 'resumen_pasajeros', 'cantidad_pasajeros', 'cantidad_adultos', 'cantidad_menores'],
+  Estadía: ['ingreso_corto', 'egreso_corto', 'hora_ingreso_corta', 'hora_egreso_corta', 'ingreso', 'egreso', 'dia_ingreso', 'dia_egreso', 'hora_ingreso', 'hora_egreso', 'noches', 'alojamiento', 'detalle_alojamiento', 'habitacion', 'cantidad_cabanas'],
   Tarifas: ['categoria', 'modalidad', 'tarifa_diaria', 'importe_total', 'bonificacion'],
   Formato: ['separador', 'saludo', 'despedida'],
 };
@@ -133,6 +134,26 @@ export function construirVariables(r, est, calc, plantilla, opc = {}) {
   v.habitacion = o.mostrarAlojamiento && porUnidad ? r.habitacion || '' : '';
   v.detalle_alojamiento = [v.alojamiento, v.habitacion && `N.º ${v.habitacion}`].filter(Boolean).join(' · ');
   v.categoria = r.categoria && r.categoria !== 'mixta' ? etiquetaCategoria(r.categoria) : '';
+  // Variables de los estilos v1.2 (nombre destacado, versalitas, fechas cortas)
+  v.establecimiento_titulo = est?.nombre ? estilizar(est.nombre.toUpperCase(), 'negrita-sans') : '';
+  const estadoTxt = r.estado === 'pendiente' ? ' pendiente' : r.estado === 'cancelada' ? ' cancelada' : '';
+  const plural = nums.length > 1;
+  const listaNums = nums.length > 1 ? nums.slice(0, -1).join(', ') + ' y ' + nums[nums.length - 1] : nums[0] || '';
+  v.linea_reserva = estilizar(`reserva${plural ? 's' : ''}${estadoTxt}${plural && estadoTxt ? 's' : ''}`, 'versalitas') + (listaNums ? ` N° ${listaNums}` : '');
+  v.marca_confirmada = r.estado === 'pendiente' || r.estado === 'cancelada' ? '' : '✓';
+  const fechaCorta = (iso) => { const f = formatoDDMMAAAA(iso); return f ? `${diaSemana(iso)} ${f.slice(0, 5)}` : ''; };
+  v.ingreso_corto = fechaCorta(r.ingreso);
+  v.egreso_corto = fechaCorta(r.egreso);
+  v.hora_ingreso_corta = r.ingreso ? (r.horaIngreso ? rangoHora(r.horaIngreso, null, 'hh_hs') : rangoHora(est?.ingresoDesde, est?.ingresoHasta, 'hh_hs')) : '';
+  v.hora_egreso_corta = r.egreso ? rangoHora(r.horaEgreso || est?.egreso, null, 'hh_hs') : '';
+  v.direccion_corta = [est?.direccion, est?.localidad].filter(Boolean).join(' - ').replace(/N\.\s?º/g, 'N°');
+  v.pasajeros_barra = ordenados.map((p) => {
+    let x = p.nombre;
+    if (p.edad != null && p.edad < 18) x += p.edad === 0 ? ' (menos de 1 año)' : ` (${p.edad} año${p.edad === 1 ? '' : 's'})`;
+    if (o.mostrarDni && p.dni) x += ` | DNI ${formatearDni(p.dni)}`;
+    if (r.categoria === 'mixta' && p.categoria) x += ` | ${etiquetaCategoria(p.categoria)}`;
+    return x;
+  }).join('\n');
   v.modalidad = r.categoria === 'cortesia' ? 'Cortesía, sin cargo' : v.categoria;
   const importeOk = calc && (calc.estado === 'ok' || calc.estado === 'manual');
   v.tarifa_diaria = o.mostrarImportes && importeOk && calc.diario != null && calc.estado !== 'manual' ? formatearMoneda(calc.diario) : '';
@@ -169,7 +190,7 @@ function varsEn(txt) {
   return [...txt.matchAll(/\{\{\s*([a-z_]+)\s*\}\}/g)].map((m) => m[1]);
 }
 
-const RX_SEP = /^[\s─━═·•\-–—_~=*]{3,}$/;
+const RX_SEP = /^[\s─━═·•\-–—_~=*◇◆]{3,}$/;
 
 /** Renderiza un texto con la sintaxis de plantillas. */
 export function renderTexto(txt, v) {
@@ -182,7 +203,7 @@ export function renderTexto(txt, v) {
     if (vs.some((n) => vacia(v, n))) continue;
     if (l.includes('\u0000') && !l.includes('\u0001')) {
       // Todos los segmentos vacíos: se quita si lo que queda es solo un rótulo ("Alojamiento:") o no tiene texto
-      const literal = l.replace(/\u0000/g, '').replace(/\{\{[^}]*\}\}/g, '').trim();
+      const literal = sustituir(l.replace(/\u0000/g, ''), v).trim();
       if (!/[\p{L}\p{N}]/u.test(literal) || /:\s*[*_~]*\s*$/.test(literal)) continue;
     }
     let s = sustituir(l.replace(/[\u0000\u0001]/g, ''), v);
@@ -228,7 +249,10 @@ export function generarMensaje(plantilla, vars, opc = {}) {
     let txt = b.texto;
     if (opc.quitarEmojis) txt = quitarEmojis(txt);
     const r = renderTexto(txt, vars).trim();
-    if (r) partes.push(r);
+    if (r) {
+      if (b.espacioAntes && partes.length) partes.push('');
+      partes.push(r);
+    }
   }
   return limpiar(partes.join(sepBloques));
 }
@@ -237,48 +261,57 @@ export function generarMensaje(plantilla, vars, opc = {}) {
 const b = (id, nombre, texto) => ({ id, nombre, texto, visible: true });
 
 // Subir este número cuando cambian las plantillas originales: se actualizan solas al abrir la app.
-export const VERSION_PLANTILLAS = 13;
+export const VERSION_PLANTILLAS = 14;
 
-// Orden común de los tres estilos:
-// 1) reserva y establecimiento · 2) titular, su condición y acompañantes · 3) estadía · 4) importe y observaciones · 5) contacto.
+// Tres estilos definidos por el usuario (v1.2). Todos con el mismo orden:
+// establecimiento · reserva · dirección · pasajeros · estadía · contacto.
+const ESTADIA = (p) => [
+  `${p}𝗜𝗻𝗴𝗿𝗲𝘀𝗼: {{ingreso_corto}}[[ · {{hora_ingreso_corta}}]]`,
+  `${p}𝗘𝗴𝗿𝗲𝘀𝗼: {{egreso_corto}}[[ · {{hora_egreso_corta}}]]`,
+  `[[${p}𝗘𝘀𝘁𝗮𝗱í𝗮: {{noches}}]]`,
+  `[[${p}𝗔𝗹𝗼𝗷𝗮𝗺𝗶𝗲𝗻𝘁𝗼: {{detalle_alojamiento}}]]`,
+  `[[${p}𝗠𝗼𝗱𝗮𝗹𝗶𝗱𝗮𝗱: {{categoria}}]]`,
+  `[[${p}𝗜𝗺𝗽𝗼𝗿𝘁𝗲: {{importe_total}}]]`,
+  `[[${p}𝗢𝗯𝘀.: {{observaciones}}]]`,
+].join('\n');
+
+const CABECERA = (marca) => `{{establecimiento_titulo}}\n${marca}{{linea_reserva}}\n{{direccion_corta}}\n{{separador}}`;
+
 export const PLANTILLAS_BASE = [
   {
-    id: 'p01-ejecutivo', nombre: 'Ejecutivo', base: true,
-    descripcion: 'Limpio y directo, sin emojis.',
-    encabezado: { texto: 'RESERVA', estilo: 'negrita-sans', mostrarNumero: true, mostrarEstado: true },
-    separador: 'ninguno', espaciado: 'normal', saludo: '', despedida: '',
+    id: 'p01-rombos', nombre: 'Estilo 1 · Rombos', base: true,
+    descripcion: 'Separadores con rombo y viñetas ▪.',
+    encabezado: { texto: 'RESERVA', estilo: 'normal', mostrarNumero: true, mostrarEstado: true },
+    separador: 'rombo', espaciado: 'compacto', saludo: '', despedida: '',
     bloques: [
-      b('enc', 'Reserva y establecimiento', '{{encabezado}}\n*{{establecimiento}}*[[, {{localidad}}]]'),
-      b('pas', 'Titular y condición', '[[Titular: {{titular_linea}}]]\n[[Condición: {{modalidad}}]]\n[[{{acompanantes_bloque}}]]\n[[Total: {{resumen_pasajeros}}]]'),
-      b('fec', 'Estadía', 'Ingreso: {{ingreso}}[[, {{hora_ingreso}}]]\nEgreso: {{egreso}}[[, {{hora_egreso}}]]\n[[Estadía: {{noches}}]]\n[[Alojamiento: {{detalle_alojamiento}}]]'),
-      b('imp', 'Importe y observaciones', '[[Importe total: *{{importe_total}}*]]\n[[Obs.: _{{observaciones}}_]]'),
-      b('con', 'Contacto', '[[{{direccion_establecimiento}}]][[ · {{telefono_establecimiento}}]]'),
+      b('enc', 'Establecimiento y reserva', CABECERA('')),
+      b('pas', 'Pasajeros', '{{pasajeros_barra}}'),
+      b('fec', 'Estadía', ESTADIA('▪ ') + '\n{{separador}}'),
+      b('con', 'Contacto', '[[☎ Contacto: {{telefono_establecimiento}}]]'),
     ],
   },
   {
-    id: 'p02-institucional', nombre: 'Institucional UATRE', base: true,
-    descripcion: 'Formal, con marca UATRE y bloques separados.',
-    encabezado: { texto: 'RESERVA', estilo: 'normal', mostrarNumero: false, mostrarEstado: true },
+    id: 'p02-simple', nombre: 'Estilo 2 · Simple', base: true,
+    descripcion: 'Limpio, sin viñetas ni emojis.',
+    encabezado: { texto: 'RESERVA', estilo: 'normal', mostrarNumero: true, mostrarEstado: true },
     separador: 'fino', espaciado: 'compacto', saludo: '', despedida: '',
     bloques: [
-      b('enc', 'Encabezado', '🌾 *UATRE · {{encabezado}}*\n{{separador}}'),
-      b('est', 'Establecimiento', '[[{{emoji_establecimiento}} ]]*{{establecimiento}}*\n{{direccion_establecimiento}}[[, {{localidad}}]]\n[[Tel.: {{telefono_establecimiento}}]]\n{{separador}}'),
-      b('res', 'Reserva, titular y condición', '[[🔖 {{titulo_reserva}}: *{{reserva}}*]]\n[[Titular: {{titular_linea}}]]\n[[Condición: {{modalidad}}]]\n[[{{acompanantes_bloque}}]]\n[[Total: {{resumen_pasajeros}}]]\n{{separador}}'),
-      b('alo', 'Estadía', '[[🏡 Alojamiento: {{detalle_alojamiento}}]]\nCheck-in: {{ingreso}}[[, {{hora_ingreso}}]]\nCheck-out: {{egreso}}[[, {{hora_egreso}}]]\n[[Estadía: {{noches}}]]'),
-      b('imp', 'Importe y observaciones', '[[Importe total: *{{importe_total}}*]]\n[[_Obs.: {{observaciones}}_]]'),
+      b('enc', 'Establecimiento y reserva', CABECERA('')),
+      b('pas', 'Pasajeros', '{{pasajeros_barra}}'),
+      { ...b('fec', 'Estadía', ESTADIA('') + '\n{{separador}}'), espacioAntes: true },
+      b('con', 'Contacto', '[[Contacto: {{telefono_establecimiento}}]]'),
     ],
   },
   {
-    id: 'p03-boutique', nombre: 'Boutique', base: true,
-    descripcion: 'Cálido y elegante, en cursiva.',
-    encabezado: { texto: 'Reserva', estilo: 'negrita-cursiva', mostrarNumero: true, mostrarEstado: true },
-    separador: 'ninguno', espaciado: 'normal', saludo: '', despedida: '',
+    id: 'p03-flechas', nombre: 'Estilo 3 · Flechas', base: true,
+    descripcion: 'Marca ✓ de reserva y flechas ↳.',
+    encabezado: { texto: 'RESERVA', estilo: 'normal', mostrarNumero: true, mostrarEstado: true },
+    separador: 'fino', espaciado: 'compacto', saludo: '', despedida: '',
     bloques: [
-      b('enc', 'Reserva y establecimiento', '{{encabezado}}\n_{{establecimiento}}[[, {{localidad}}]]_'),
-      b('pas', 'Huéspedes', '[[{{titular_linea}}]]\n[[_{{modalidad}}_]]\n[[{{acompanantes_bloque}}]]\n[[_{{resumen_pasajeros}}_]]'),
-      b('fec', 'Estadía', '[[Llegada: {{dia_ingreso}} {{ingreso}}]][[, {{hora_ingreso}}]]\n[[Partida: {{dia_egreso}} {{egreso}}]][[, {{hora_egreso}}]]\n[[{{noches}}]][[ · {{detalle_alojamiento}}]]'),
-      b('imp', 'Importe y observaciones', '[[Importe total: {{importe_total}}]]\n[[_{{observaciones}}_]]'),
-      b('pie', 'Contacto', '[[_{{direccion_establecimiento}} · {{telefono_establecimiento}}_]]'),
+      b('enc', 'Establecimiento y reserva', CABECERA('[[{{marca_confirmada}} ]]')),
+      b('pas', 'Pasajeros', '{{pasajeros_barra}}'),
+      b('fec', 'Estadía', ESTADIA('↳ ') + '\n{{separador}}'),
+      b('con', 'Contacto', '[[☎ {{telefono_establecimiento}}]]'),
     ],
   },
 ];
